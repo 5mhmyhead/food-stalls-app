@@ -6,6 +6,7 @@ import {
   deleteCategoryById,
   fetchCategories,
   fetchProducts,
+  lastSyncError,
   saveProductToDb,
   updateProductStockInDb,
 } from "@/lib/dbSync";
@@ -27,6 +28,7 @@ type State = {
   screen: Screen;
   editingId: string | null;
   loading: boolean;
+  syncError: string | null;
 };
 
 const STORAGE_KEYS = {
@@ -77,6 +79,7 @@ let state: State = {
   screen: null,
   editingId: null,
   loading: false,
+  syncError: null,
 };
 
 const listeners = new Set<() => void>();
@@ -101,40 +104,24 @@ export async function hydrateCatalog() {
     fetchProducts(),
   ]);
 
-  const cachedCategories =
-    savedCats ?? state.categories.filter((c) => c.id !== "all");
-  const mergedCategories: Category[] = [
-    ALL_MEALS_CATEGORY,
-    ...dbCategories,
-    ...cachedCategories.filter(
-      (loc) =>
-        loc.id !== "all" &&
-        !dbCategories.some(
-          (db) =>
-            db.id === loc.id ||
-            db.name.toLowerCase() === loc.name.toLowerCase(),
-        ),
-    ),
-  ];
+  const syncSucceeded = !lastSyncError;
+
+  const cachedCategories = (savedCats ?? state.categories).filter(
+    (c) => c.id !== "all",
+  );
+  const mergedCategories: Category[] = syncSucceeded
+    ? [ALL_MEALS_CATEGORY, ...dbCategories]
+    : [ALL_MEALS_CATEGORY, ...cachedCategories];
 
   const cachedProducts = savedProds ?? state.products;
-  const mergedProducts: Product[] = [
-    ...dbProducts,
-    ...cachedProducts.filter(
-      (loc) =>
-        !dbProducts.some(
-          (db) =>
-            db.id === loc.id ||
-            db.name.toLowerCase() === loc.name.toLowerCase(),
-        ),
-    ),
-  ];
+  const mergedProducts: Product[] = syncSucceeded ? dbProducts : cachedProducts;
 
   set({
     ...state,
     categories: mergedCategories,
     products: mergedProducts,
     loading: false,
+    syncError: lastSyncError,
   });
 }
 

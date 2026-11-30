@@ -17,6 +17,7 @@ export const CURRENCIES = [
 type State = {
   screen: SettingsScreen;
   role: Role;
+  isAdmin: boolean;
   username: string;
   email: string;
   password: string | null;
@@ -28,6 +29,7 @@ type State = {
 const initial: State = {
   screen: null,
   role: "employee",
+  isAdmin: false,
   username: "User",
   email: "",
   password: null,
@@ -49,14 +51,19 @@ export function syncUserFromProfile(params: {
   email?: string | null;
   accountType?: string | null;
 }) {
-  const role: Role =
-    params.accountType?.toUpperCase() === "ADMIN" ? "admin" : "employee";
+  const isAdmin = params.accountType?.trim().toUpperCase() === "ADMIN";
+  const role: Role = isAdmin ? "admin" : "employee";
   set({
     ...state,
     username: params.username?.trim() || state.username,
     email: params.email?.trim() || state.email,
     role,
+    isAdmin,
   });
+}
+
+export function isCurrentUserAdmin(): boolean {
+  return state.role === "admin";
 }
 
 export function resetSettings() {
@@ -101,7 +108,7 @@ export function updateProfile(username: string, email: string): string | null {
 
 export function upgradeWithCode(code: string): boolean {
   if (code.trim() !== state.accessCode) return false;
-  set({ ...state, role: "admin" });
+  set({ ...state, role: "admin", isAdmin: true });
 
   supabase.auth.getUser().then(async ({ data }) => {
     if (data.user) {
@@ -149,6 +156,7 @@ export async function deleteAccount(): Promise<string | null> {
     ...state,
     screen: null,
     role: "employee",
+    isAdmin: false,
     username: initial.username,
     email: "",
     password: null,

@@ -1,4 +1,4 @@
-import { itemCount, useCatalog } from "@/catalogStore";
+import { hydrateCatalog, itemCount, useCatalog } from "@/catalogStore";
 import { CategoryCard } from "@/components/CategoryIcon";
 import {
   COLORS,
@@ -16,7 +16,7 @@ import { openManage } from "@/manageStore";
 import { changeQty, selectProduct, useOrderState } from "@/orderStore";
 import { openPayout } from "@/payoutStore";
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -47,7 +47,6 @@ function OrderThumbStack({
   const stepX = 6 * u;
   const stepY = 5 * u;
 
-  // Render back-to-front so the 1st ordered item sits on top in front
   const reversed = [...list].map((item, idx) => ({ item, idx })).reverse();
 
   return (
@@ -84,19 +83,29 @@ function OrderThumbStack({
 }
 
 export default function Orders() {
-  const { products, categories } = useCatalog();
+  const { products, categories, loading, syncError } = useCatalog();
   const { qty } = useOrderState();
   const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const cardWidth = (FW - 44 * u - 12 * u) / 2;
 
+  useEffect(() => {
+    if (products.length === 0 && !loading) {
+      void hydrateCatalog();
+    }
+  }, []);
+
   const q = query.trim().toLowerCase();
-  const shown = q
-    ? products.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q),
-      )
-    : products;
+  const shown = products.filter((p) => {
+    const matchesCategory =
+      selectedCategory === "all" ||
+      p.category.toLowerCase() === selectedCategory.toLowerCase();
+    const matchesQuery =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q);
+    return matchesCategory && matchesQuery;
+  });
 
   const orderedProducts = products.filter((p) => (qty[p.id] ?? 0) > 0);
   const totalItems = orderedProducts.reduce(
@@ -188,7 +197,6 @@ export default function Orders() {
         </Text>
       </TouchableOpacity>
 
-      {/* Active Order Preview Stack (1, 2, or up to 3 pictures) */}
       {orderedProducts.length > 0 ? (
         <TouchableOpacity
           activeOpacity={0.85}
@@ -265,28 +273,53 @@ export default function Orders() {
         style={{ marginTop: 16 * u, marginHorizontal: -22 * u }}
         contentContainerStyle={{ paddingHorizontal: 22 * u, gap: 12 * u }}
       >
-        {categories.map((c) => (
-          <CategoryCard
-            key={c.id}
-            category={c}
-            count={itemCount(products, c)}
-            onPress={() => setQuery(c.id === "all" ? "" : c.name)}
-          />
-        ))}
+        {categories.map((c) => {
+          const isAll = c.id === "all";
+          const isSelected = isAll
+            ? selectedCategory === "all"
+            : selectedCategory.toLowerCase() === c.name.toLowerCase();
+
+          return (
+            <CategoryCard
+              key={c.id}
+              category={c}
+              count={itemCount(products, c)}
+              selected={isSelected}
+              onPress={() => setSelectedCategory(isAll ? "all" : c.name)}
+            />
+          );
+        })}
       </ScrollView>
 
-      {q !== "" && shown.length === 0 && (
-        <Text
-          style={{
-            fontFamily: F.reg,
-            fontSize: 13 * u,
-            color: COLORS.navy,
-            textAlign: "center",
-            marginTop: 24 * u,
-          }}
-        >
-          No meals found for "{query.trim()}"
-        </Text>
+      {shown.length === 0 && (
+        <View style={{ alignItems: "center", marginTop: 24 * u, gap: 6 * u }}>
+          <Text
+            style={{
+              fontFamily: F.reg,
+              fontSize: 13 * u,
+              color: COLORS.navy,
+              textAlign: "center",
+            }}
+          >
+            {loading
+              ? "Loading meals..."
+              : q !== ""
+                ? `No meals found for "${query.trim()}"`
+                : "No meals in this category"}
+          </Text>
+          {syncError ? (
+            <Text
+              style={{
+                fontFamily: F.reg,
+                fontSize: 11 * u,
+                color: "#E8708C",
+                textAlign: "center",
+              }}
+            >
+              {syncError}
+            </Text>
+          ) : null}
+        </View>
       )}
 
       <View
