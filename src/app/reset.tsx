@@ -3,7 +3,7 @@ import EyeOpenIcon from "@/assets/icons/eye-open.svg";
 import Kitty from "@/assets/icons/kitty.svg";
 import LockIcon from "@/assets/icons/lock.svg";
 
-import { session } from "@/auth";
+import { session, setPasswordRecoveryMode } from "@/auth";
 import { TintedIcon } from "@/components/AuthKit";
 import { showNotice } from "@/manageStore";
 
@@ -86,7 +86,7 @@ export default function reset({
     setSubmitting(false);
 
     if (err) return setErrorMsg(err);
-    navigate("signin", "/", "Password\nReset!");
+    navigate("signin", "/", "Account Recovered\nSuccessfully!");
   };
 
   const bubble = (size: number, left: number, top: number, opacity = 0.34) => (
@@ -184,14 +184,15 @@ export default function reset({
 
             <TouchableOpacity
               style={[styles.backBtn, { left: backLeft }]}
-              onPress={() =>
+              onPress={() => {
+                setPasswordRecoveryMode(false);
                 navigate(
                   "verify",
                   { pathname: "/verify", params: { email } } as Href,
                   undefined,
                   { email },
-                )
-              }
+                );
+              }}
               activeOpacity={0.8}
             >
               <Ionicons name="arrow-back" size={18 * u} color={COLORS.navy} />

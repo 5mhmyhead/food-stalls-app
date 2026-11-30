@@ -1,22 +1,25 @@
 import Kitty from "@/assets/icons/kitty.svg";
 
+import { setPasswordRecoveryMode } from "@/auth";
 import { TintedIcon } from "@/components/AuthKit";
 import { showNotice } from "@/manageStore";
 
 import { Ionicons } from "@expo/vector-icons";
+import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    useWindowDimensions,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from "react-native";
 
 const COLORS = {
@@ -30,6 +33,27 @@ const COLORS = {
 
 type Go = (page: string, message?: string, params?: { email?: string }) => void;
 
+function getApiBaseUrl(): string {
+  if (Platform.OS === "web") return "";
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    if (hostUri.includes("exp.direct")) {
+      return `https://${hostUri.split("/")[0]}`;
+    }
+    const host = hostUri.split(":")[0];
+    if (
+      Platform.OS === "android" &&
+      (host === "127.0.0.1" || host === "localhost")
+    ) {
+      return "http://10.0.2.2:8081";
+    }
+    return `http://${host}:8081`;
+  }
+  return Platform.OS === "android"
+    ? "http://10.0.2.2:8081"
+    : "http://localhost:8081";
+}
+
 export default function verify({
   go,
   email: emailProp,
@@ -39,7 +63,9 @@ export default function verify({
 }) {
   const router = useRouter();
   const routeParams = useLocalSearchParams<{ email?: string }>();
-  const email = emailProp ?? routeParams.email ?? "dwyane.sido@example.com";
+  const email = (emailProp ?? routeParams.email ?? "dwyane.sido@example.com")
+    .trim()
+    .toLowerCase();
 
   const { width: SW, height: SH } = useWindowDimensions();
 
@@ -50,6 +76,8 @@ export default function verify({
   const [code, setCode] = useState("");
   const [seconds, setSeconds] = useState(50);
   const [errorMsg, setErrorMsg] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -73,22 +101,77 @@ export default function verify({
     }
   };
 
-  const onVerifyCode = () => {
+  const onVerifyCode = async () => {
+    if (verifying) return;
     if (code.length !== 6) return setErrorMsg("please enter the 6-digit code.");
+
     setErrorMsg("");
-    navigate(
-      "reset",
-      { pathname: "/reset", params: { email } } as Href,
-      undefined,
-      { email },
-    );
+    setVerifying(true);
+    setPasswordRecoveryMode(true);
+
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/pos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_recovery_code",
+          payload: { email, code },
+        }),
+      });
+
+      const body = await res.json();
+      if (!res.ok) {
+        setPasswordRecoveryMode(false);
+        setVerifying(false);
+        setErrorMsg(body?.error || "invalid verification code.");
+        return;
+      }
+
+      setVerifying(false);
+      navigate(
+        "reset",
+        { pathname: "/reset", params: { email } } as Href,
+        undefined,
+        { email },
+      );
+    } catch (err: any) {
+      setPasswordRecoveryMode(false);
+      setVerifying(false);
+      setErrorMsg(err?.message?.toLowerCase() || "invalid verification code.");
+    }
   };
 
-  const onResend = () => {
-    if (seconds > 0) return;
-    setCode("");
-    setSeconds(50);
+  const onResend = async () => {
+    if (seconds > 0 || resending) return;
+
     setErrorMsg("");
+    setResending(true);
+
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/pos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_recovery_code",
+          payload: { email },
+        }),
+      });
+
+      const body = await res.json();
+      setResending(false);
+
+      if (!res.ok) {
+        setErrorMsg(body?.error || "failed to resend code.");
+        return;
+      }
+
+      setCode("");
+      setSeconds(50);
+      showNotice("new verification code sent.", "auth");
+    } catch (err: any) {
+      setResending(false);
+      setErrorMsg(err?.message?.toLowerCase() || "failed to resend code.");
+    }
   };
 
   const bubble = (size: number, left: number, top: number, opacity = 0.42) => (
@@ -180,6 +263,7 @@ export default function verify({
                 keyboardType="number-pad"
                 maxLength={6}
                 caretHidden
+                editable={!verifying}
                 style={styles.hiddenOtp}
               />
             </View>
@@ -188,18 +272,31 @@ export default function verify({
               {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
               <TouchableOpacity
-                style={styles.btn}
+                style={[styles.btn, verifying && { opacity: 0.7 }]}
                 onPress={onVerifyCode}
+                disabled={verifying}
                 activeOpacity={0.85}
               >
-                <Text style={styles.btnText}>verify code</Text>
+                {verifying ? (
+                  <ActivityIndicator color={COLORS.white} size="small" />
+                ) : (
+                  <Text style={styles.btnText}>verify code</Text>
+                )}
               </TouchableOpacity>
 
               <Text style={styles.timer}>{formattedTime}</Text>
 
-              <TouchableOpacity onPress={onResend} disabled={seconds > 0}>
-                <Text style={[styles.resend, seconds > 0 && { opacity: 0.45 }]}>
-                  resend code
+              <TouchableOpacity
+                onPress={onResend}
+                disabled={seconds > 0 || resending}
+              >
+                <Text
+                  style={[
+                    styles.resend,
+                    (seconds > 0 || resending) && { opacity: 0.45 },
+                  ]}
+                >
+                  {resending ? "sending..." : "resend code"}
                 </Text>
               </TouchableOpacity>
             </View>

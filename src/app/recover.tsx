@@ -4,10 +4,12 @@ import MailIcon from "@/assets/icons/mail.svg";
 import { TintedIcon } from "@/components/AuthKit";
 import { showNotice } from "@/manageStore";
 
+import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -30,6 +32,27 @@ const COLORS = {
 
 type Go = (page: string, message?: string, params?: { email?: string }) => void;
 
+function getApiBaseUrl(): string {
+  if (Platform.OS === "web") return "";
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    if (hostUri.includes("exp.direct")) {
+      return `https://${hostUri.split("/")[0]}`;
+    }
+    const host = hostUri.split(":")[0];
+    if (
+      Platform.OS === "android" &&
+      (host === "127.0.0.1" || host === "localhost")
+    ) {
+      return "http://10.0.2.2:8081";
+    }
+    return `http://${host}:8081`;
+  }
+  return Platform.OS === "android"
+    ? "http://10.0.2.2:8081"
+    : "http://localhost:8081";
+}
+
 export default function recover({ go }: { go?: Go }) {
   const router = useRouter();
   const { width: SW, height: SH } = useWindowDimensions();
@@ -40,6 +63,7 @@ export default function recover({ go }: { go?: Go }) {
 
   const [email, setEmail] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [sending, setSending] = useState(false);
 
   const navigate = (
     targetPage: string,
@@ -55,19 +79,46 @@ export default function recover({ go }: { go?: Go }) {
     }
   };
 
-  const onSendCode = () => {
-    const trimmed = email.trim();
+  const onSendCode = async () => {
+    if (sending) return;
+
+    const trimmed = email.trim().toLowerCase();
     if (!trimmed) return setErrorMsg("please enter your email address.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       return setErrorMsg("please enter a valid email address.");
     }
+
     setErrorMsg("");
-    navigate(
-      "verify",
-      { pathname: "/verify", params: { email: trimmed } } as Href,
-      undefined,
-      { email: trimmed },
-    );
+    setSending(true);
+
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/pos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_recovery_code",
+          payload: { email: trimmed },
+        }),
+      });
+
+      const body = await res.json();
+      if (!res.ok) {
+        setSending(false);
+        setErrorMsg(body?.error || "cannot find email");
+        return;
+      }
+
+      setSending(false);
+      navigate(
+        "verify",
+        { pathname: "/verify", params: { email: trimmed } } as Href,
+        "verification code sent to your email.",
+        { email: trimmed },
+      );
+    } catch (err: any) {
+      setSending(false);
+      setErrorMsg(err?.message?.toLowerCase() || "failed to send code.");
+    }
   };
 
   const bubble = (size: number, left: number, top: number, opacity = 0.42) => (
@@ -149,6 +200,7 @@ export default function recover({ go }: { go?: Go }) {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    editable={!sending}
                     selectionColor={COLORS.pink}
                     style={styles.input}
                   />
@@ -158,11 +210,16 @@ export default function recover({ go }: { go?: Go }) {
               {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
               <TouchableOpacity
-                style={styles.btn}
+                style={[styles.btn, sending && { opacity: 0.7 }]}
                 onPress={onSendCode}
+                disabled={sending}
                 activeOpacity={0.85}
               >
-                <Text style={styles.btnText}>send code</Text>
+                {sending ? (
+                  <ActivityIndicator color={COLORS.white} size="small" />
+                ) : (
+                  <Text style={styles.btnText}>send code</Text>
+                )}
               </TouchableOpacity>
             </View>
 

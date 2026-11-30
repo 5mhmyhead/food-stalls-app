@@ -6,7 +6,9 @@ import {
   useSettings,
 } from "@/settingsStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 
 type AuthState = {
   loggedIn: boolean;
@@ -20,6 +22,8 @@ let state: AuthState = {
   userId: null,
 };
 
+let inPasswordRecovery = false;
+
 const USERNAME_CACHE_KEY = "kawaiicount:username_email_map:v1";
 
 const listeners = new Set<() => void>();
@@ -30,8 +34,37 @@ const setState = (next: Partial<AuthState>) => {
   emit();
 };
 
+export function setPasswordRecoveryMode(active: boolean) {
+  inPasswordRecovery = active;
+}
+
+function getApiBaseUrl(): string {
+  if (Platform.OS === "web") return "";
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    if (hostUri.includes("exp.direct")) {
+      return `https://${hostUri.split("/")[0]}`;
+    }
+    const host = hostUri.split(":")[0];
+    if (
+      Platform.OS === "android" &&
+      (host === "127.0.0.1" || host === "localhost")
+    ) {
+      return "http://10.0.2.2:8081";
+    }
+    return `http://${host}:8081`;
+  }
+  return Platform.OS === "android"
+    ? "http://10.0.2.2:8081"
+    : "http://localhost:8081";
+}
+
 function sanitizeInput(raw: string): string {
   return raw.replace(/[\s\u200B-\u200D\uFEFF]/g, "").trim();
+}
+
+function normalizeAccountType(raw?: string | null): "ADMIN" | "WORKER" {
+  return raw?.trim().toUpperCase() === "ADMIN" ? "ADMIN" : "WORKER";
 }
 
 async function readUsernameCache(): Promise<Record<string, string>> {
@@ -65,7 +98,6 @@ async function lookupEmailByUsername(
   const urlClean = supabaseUrl.trim();
   const keyClean = supabaseAnonKey.trim();
 
-  // 1. Check local device cache
   const localMap = await readUsernameCache();
   if (localMap[normalizedKey]) {
     return {
@@ -74,7 +106,6 @@ async function lookupEmailByUsername(
     };
   }
 
-  // 2. Direct Supabase client query (exact match)
   try {
     const { data: exactRow } = await supabase
       .from("profiles")
@@ -94,7 +125,6 @@ async function lookupEmailByUsername(
     }
   } catch {}
 
-  // 3. Direct REST table lookup (case-insensitive)
   if (urlClean && keyClean) {
     try {
       const endpoint = `${urlClean}/rest/v1/profiles?select=email,username&username=ilike.${encodeURIComponent(cleanUser)}&limit=1`;
@@ -125,7 +155,6 @@ async function lookupEmailByUsername(
     } catch {}
   }
 
-  // 4. RPC lookup if present on backend
   try {
     const { data: rpcEmail } = await supabase.rpc("get_email_by_username", {
       p_username: cleanUser,
@@ -172,7 +201,7 @@ async function hydrateProfile(
     (fallbackEmail ? fallbackEmail.split("@")[0] : "User");
 
   const resolvedEmail = (data?.email || fallbackEmail || "").trim();
-  const resolvedRole = data?.account_type || "WORKER";
+  const resolvedRole = normalizeAccountType(data?.account_type);
 
   if (!data) {
     await supabase.from("profiles").upsert({
@@ -196,6 +225,18 @@ async function hydrateProfile(
   return resolvedName;
 }
 
+export async function refreshCurrentProfile() {
+  const {
+    data: { session: currentSession },
+  } = await supabase.auth.getSession();
+  if (!currentSession?.user) return;
+  await hydrateProfile(
+    currentSession.user.id,
+    currentSession.user.email,
+    currentSession.user.user_metadata?.username,
+  );
+}
+
 export async function initAuth() {
   const {
     data: { session: currentSession },
@@ -206,7 +247,7 @@ export async function initAuth() {
     await supabase.auth.signOut({ scope: "local" });
   }
 
-  if (currentSession?.user) {
+  if (currentSession?.user && !inPasswordRecovery) {
     await hydrateProfile(
       currentSession.user.id,
       currentSession.user.email,
@@ -225,7 +266,17 @@ export async function initAuth() {
     });
   }
 
-  supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+  supabase.auth.onAuthStateChange(async (event, nextSession) => {
+    if (event === "PASSWORD_RECOVERY" || inPasswordRecovery) {
+      inPasswordRecovery = true;
+      setState({
+        loggedIn: false,
+        initialized: true,
+        userId: null,
+      });
+      return;
+    }
+
     if (nextSession?.user) {
       await hydrateProfile(
         nextSession.user.id,
@@ -253,6 +304,7 @@ export const session = {
     identifier: string,
     password: string,
   ): Promise<string | null> {
+    inPasswordRecovery = false;
     const cleanId = sanitizeInput(identifier);
     if (!cleanId) return "Please enter your username or email.";
     if (!password) return "Please enter your password.";
@@ -381,48 +433,45 @@ export const session = {
     if (!cleanEmail || !/^\S+@\S+\.\S+$/.test(cleanEmail)) {
       return "Please enter a valid email address.";
     }
-    if (params.password && params.password.length < 8) {
+    if (!params.password || params.password.length < 8) {
       return "Password must be at least 8 characters.";
     }
     if (params.password !== params.confirm) {
       return "Passwords do not match.";
     }
 
-    const { data: profileRow } = await supabase
-      .from("profiles")
-      .select("id")
-      .ilike("email", cleanEmail)
-      .limit(1)
-      .maybeSingle();
-
-    if (!profileRow) {
-      return "No account found with that email address.";
-    }
-
-    const {
-      data: { session: activeSession },
-    } = await supabase.auth.getSession();
-
-    if (
-      activeSession?.user?.email?.toLowerCase() === cleanEmail &&
-      params.password
-    ) {
-      const { error: updateErr } = await supabase.auth.updateUser({
-        password: params.password,
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/pos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset_password_with_code",
+          payload: { email: cleanEmail, password: params.password },
+        }),
       });
-      if (updateErr) return updateErr.message;
+
+      const body = await res.json();
+      if (!res.ok) {
+        return body?.error || "Failed to reset password.";
+      }
+
+      inPasswordRecovery = false;
+      await supabase.auth.signOut({ scope: "local" });
+      resetSettings();
+      setState({
+        loggedIn: false,
+        initialized: true,
+        userId: null,
+      });
+
       return null;
+    } catch (err: any) {
+      return err?.message || "Failed to reset password.";
     }
-
-    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail);
-    if (error) {
-      return error.message;
-    }
-
-    return null;
   },
 
   async signOut() {
+    inPasswordRecovery = false;
     await supabase.auth.signOut({ scope: "local" });
     resetSettings();
     setState({
@@ -461,4 +510,8 @@ export function getCurrentUserId() {
 
 export function useCurrentUsername() {
   return useSettings().username;
+}
+
+export function useIsAdmin() {
+  return useSettings().role === "admin";
 }
