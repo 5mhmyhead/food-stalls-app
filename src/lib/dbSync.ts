@@ -1,3 +1,5 @@
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { supabase } from "./supabase";
 
 const palette = [
@@ -11,22 +13,107 @@ const palette = [
 
 const tints = ["#F4A5A8", "#EE8CA5", "#F2A9C0", "#B7A8DA"];
 
-export async function fetchCategories() {
-  const { data, error } = await supabase
-    .from("categories")
-    .select("id, created_by, name, icon")
-    .order("id", { ascending: true });
+export let lastSyncError: string | null = null;
 
-  if (error) {
-    return [];
+export interface DbCategoryItem {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+export interface DbProductItem {
+  id: string;
+  categoryId?: string;
+  name: string;
+  description: string;
+  category: string;
+  price: number;
+  old: number;
+  stock: number;
+  discount: string;
+  available: boolean;
+  color: string;
+  image?: string;
+}
+
+function getApiBaseUrl(): string {
+  if (Platform.OS === "web") return "";
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const host = hostUri.split(":")[0];
+    return `http://${host}:8081`;
+  }
+  return "";
+}
+
+async function apiGet(resource: string) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  const token = session?.access_token;
+  if (!token) {
+    throw new Error("Not signed in");
   }
 
-  return (data ?? []).map((row, idx) => ({
-    id: String(row.id),
-    name: row.name,
-    icon: row.icon || "utensils",
-    color: tints[(idx + 1) % tints.length],
-  }));
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/pos?resource=${encodeURIComponent(resource)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body?.error || `HTTP ${res.status}`);
+  }
+  return body;
+}
+
+async function apiPost(action: string, payload: unknown) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  const token = session?.access_token;
+  if (!token) {
+    throw new Error("Not signed in");
+  }
+
+  const res = await fetch(`${getApiBaseUrl()}/api/pos`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ action, payload }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body?.error || `HTTP ${res.status}`);
+  }
+  return body;
+}
+
+export async function fetchCategories(): Promise<DbCategoryItem[]> {
+  lastSyncError = null;
+  try {
+    const { data } = await apiGet("categories");
+    const rows = data ?? [];
+    return rows.map((row: any, idx: number) => ({
+      id: String(row.id),
+      name: String(row.name ?? ""),
+      icon: (row.icon ?? "").trim() || "Utensils",
+      color: tints[(idx + 1) % tints.length],
+    }));
+  } catch (err: any) {
+    lastSyncError = `Categories: ${err?.message ?? "failed"}`;
+    return [];
+  }
 }
 
 export async function createOrUpdateCategory(cat: {
@@ -38,98 +125,81 @@ export async function createOrUpdateCategory(cat: {
   const numericId =
     cat.id && !Number.isNaN(Number(cat.id)) ? Number(cat.id) : undefined;
 
-  if (numericId) {
-    const { data, error } = await supabase
-      .from("categories")
-      .update({ name: cat.name, icon: cat.icon })
-      .eq("id", numericId)
-      .select()
-      .single();
-
-    return { data, error: error?.message ?? null };
-  }
-
-  let creatorId = cat.createdBy;
-  if (!creatorId) {
-    const { data: userData } = await supabase.auth.getUser();
-    creatorId = userData.user?.id;
-  }
-
-  const { data, error } = await supabase
-    .from("categories")
-    .insert({
+  try {
+    const { data } = await apiPost("save_category", {
+      id: numericId,
       name: cat.name,
       icon: cat.icon,
-      ...(creatorId ? { created_by: creatorId } : {}),
-    })
-    .select()
-    .single();
-
-  return { data, error: error?.message ?? null };
+    });
+    return { data, error: null };
+  } catch (err: any) {
+    return { data: null, error: err?.message ?? "Failed to save category" };
+  }
 }
 
 export async function deleteCategoryById(id: string) {
   const numericId = Number(id);
   if (Number.isNaN(numericId)) return null;
 
-  const { error } = await supabase
-    .from("categories")
-    .delete()
-    .eq("id", numericId);
-
-  return error?.message ?? null;
+  try {
+    await apiPost("delete_category", { id: numericId });
+    return null;
+  } catch (err: any) {
+    return err?.message ?? "Failed to delete category";
+  }
 }
 
-export async function fetchProducts() {
-  const { data, error } = await supabase
-    .from("products")
-    .select(
-      `
-      id,
-      category_id,
-      name,
-      description,
-      price,
-      stock,
-      discount,
-      availability,
-      image_url,
-      is_archived,
-      categories ( id, name )
-    `,
-    )
-    .eq("is_archived", false)
-    .order("id", { ascending: true });
+export async function fetchProducts(): Promise<DbProductItem[]> {
+  try {
+    const { products: prodRows, categories: catRows } =
+      await apiGet("products");
 
-  if (error) {
+    const catNameById = new Map<string, string>(
+      (catRows ?? []).map((c: any) => [String(c.id), c.name]),
+    );
+
+    return (prodRows ?? [])
+      .filter((row: any) => row.availability !== false)
+      .map((row: any, idx: number) => {
+        const basePrice = Number(row.price ?? 0);
+        const discountAmount = Number(row.discount ?? 0);
+        const finalPrice =
+          discountAmount > 0
+            ? Math.max(0, basePrice - discountAmount)
+            : basePrice;
+        const discountPct =
+          discountAmount > 0 && basePrice > 0
+            ? `${Math.round((discountAmount / basePrice) * 100)}%`
+            : "0%";
+        const stock = Number(row.stock ?? 0);
+        const catIdStr =
+          row.category_id !== null && row.category_id !== undefined
+            ? String(row.category_id)
+            : undefined;
+
+        return {
+          id: String(row.id),
+          categoryId: catIdStr,
+          name: String(row.name ?? ""),
+          description: row.description ?? "",
+          category:
+            (catIdStr ? catNameById.get(catIdStr) : undefined) ??
+            "Uncategorized",
+          price: finalPrice,
+          old: discountAmount > 0 ? basePrice : 0,
+          stock,
+          discount: discountPct,
+          available: Boolean(row.availability) && stock > 0,
+          color: palette[idx % palette.length],
+          image: row.image_url ?? undefined,
+        };
+      });
+  } catch (err: any) {
+    if (!lastSyncError) {
+      lastSyncError = `Products: ${err?.message ?? "failed"}`;
+    }
     return [];
   }
-
-  return (data ?? []).map((row: any, idx: number) => {
-    const basePrice = Number(row.price ?? 0);
-    const discountAmount = Number(row.discount ?? 0);
-    const finalPrice =
-      discountAmount > 0 ? Math.max(0, basePrice - discountAmount) : basePrice;
-    const discountPct =
-      discountAmount > 0 && basePrice > 0
-        ? `${Math.round((discountAmount / basePrice) * 100)}%`
-        : "0%";
-    const stock = Number(row.stock ?? 0);
-
-    return {
-      id: String(row.id),
-      name: row.name,
-      description: row.description ?? "",
-      category: row.categories?.name ?? "Uncategorized",
-      price: finalPrice,
-      old: discountAmount > 0 ? basePrice : 0,
-      stock,
-      discount: discountPct,
-      available: Boolean(row.availability) && stock > 0,
-      color: palette[idx % palette.length],
-      image: row.image_url ?? undefined,
-    };
-  });
 }
 
 export async function saveProductToDb(product: {
@@ -143,16 +213,15 @@ export async function saveProductToDb(product: {
   image?: string;
 }) {
   const hasDiscount = (product.old ?? 0) > product.price;
-  const payload = {
+  const fields = {
     category_id: product.categoryId,
     name: product.name,
     description: product.description || null,
     price: hasDiscount ? product.old! : product.price,
     discount: hasDiscount ? product.old! - product.price : 0,
     stock: product.stock,
-    availability: product.stock > 0,
+    availability: true,
     image_url: product.image || null,
-    is_archived: false,
   };
 
   const numericId =
@@ -160,46 +229,24 @@ export async function saveProductToDb(product: {
       ? Number(product.id)
       : undefined;
 
-  if (numericId) {
-    const { data, error } = await supabase
-      .from("products")
-      .update(payload)
-      .eq("id", numericId)
-      .select()
-      .single();
-
-    if (error) return null;
+  try {
+    const { data } = await apiPost("save_product", { id: numericId, fields });
     return data;
+  } catch {
+    return null;
   }
-
-  const { data, error } = await supabase
-    .from("products")
-    .insert(payload)
-    .select()
-    .single();
-
-  if (error) return null;
-  return data;
 }
 
 export async function updateProductStockInDb(id: string, stock: number) {
   const numericId = Number(id);
   if (Number.isNaN(numericId)) return;
-
-  await supabase
-    .from("products")
-    .update({ stock, availability: stock > 0 })
-    .eq("id", numericId);
+  await apiPost("update_stock", { id: numericId, stock }).catch(() => {});
 }
 
 export async function archiveProductById(id: string) {
   const numericId = Number(id);
   if (Number.isNaN(numericId)) return;
-
-  await supabase
-    .from("products")
-    .update({ is_archived: true, availability: false })
-    .eq("id", numericId);
+  await apiPost("archive_product", { id: numericId }).catch(() => {});
 }
 
 type DbOrderStatus = "PENDING" | "COMPLETED" | "CANCELLED";
@@ -238,64 +285,63 @@ function toDbOrderType(mode?: string): "DINE_IN" | "TAKE_OUT" {
 }
 
 export async function fetchOrders() {
-  const { data, error } = await supabase
-    .from("orders")
-    .select(
-      `
-      id,
-      employee_id,
-      customer_id,
-      status,
-      ordered_at,
-      order_type,
-      order_items (
-        id,
-        product_id,
-        quantity,
-        unit_price,
-        products (
-          id,
-          name,
-          image_url,
-          category_id
-        )
-      )
-    `,
-    )
-    .order("ordered_at", { ascending: false });
+  try {
+    const {
+      orders: orderRows,
+      items: itemRows,
+      products: prodRows,
+    } = await apiGet("orders");
 
-  if (error) {
-    return [];
-  }
-
-  return (data ?? []).map((row: any) => {
-    const items = (row.order_items ?? []).map((item: any, idx: number) => ({
-      id: String(item.product_id),
-      orderItemId: String(item.id),
-      name: item.products?.name ?? `Product #${item.product_id}`,
-      qty: Number(item.quantity ?? 1),
-      price: Number(item.unit_price ?? 0),
-      image: item.products?.image_url ?? undefined,
-      color: palette[(item.products?.category_id ?? idx) % palette.length],
-    }));
-
-    const totalPrice = items.reduce(
-      (sum: number, item: any) => sum + item.price * item.qty,
-      0,
+    const prodById = new Map<string, any>(
+      (prodRows ?? []).map((p: any) => [String(p.id), p]),
     );
 
-    return {
-      id: String(row.id),
-      employeeId: row.employee_id,
-      customerId: row.customer_id,
-      date: row.ordered_at,
-      status: toUiStatus(row.status),
-      price: totalPrice,
-      mode: toUiOrderType(row.order_type),
-      color: "#F4A3B3",
-      items,
-    };
-  });
+    const itemsByOrderId = new Map<string, any[]>();
+    for (const item of itemRows ?? []) {
+      const key = String(item.order_id);
+      const list = itemsByOrderId.get(key) ?? [];
+      list.push(item);
+      itemsByOrderId.set(key, list);
+    }
+
+    return (orderRows ?? []).map((row: any) => {
+      const rawItems = itemsByOrderId.get(String(row.id)) ?? [];
+      const items = rawItems.map((item: any, idx: number) => {
+        const prod = prodById.get(String(item.product_id));
+        return {
+          id: String(item.product_id),
+          orderItemId: String(item.id),
+          name: prod?.name ?? `Product #${item.product_id}`,
+          qty: Number(item.quantity ?? 1),
+          price: Number(item.unit_price ?? 0),
+          image: prod?.image_url ?? undefined,
+          color: palette[(prod?.category_id ?? idx) % palette.length],
+        };
+      });
+
+      const totalPrice = items.reduce(
+        (sum: number, item: any) => sum + item.price * item.qty,
+        0,
+      );
+
+      return {
+        id: String(row.id),
+        employeeId: row.employee_id,
+        customerId: row.customer_id,
+        date: row.ordered_at ?? "",
+        status: toUiStatus(row.status),
+        price: totalPrice,
+        mode: toUiOrderType(row.order_type),
+        color: "#F4A3B3",
+        items,
+      };
+    });
+  } catch (err: any) {
+    if (!lastSyncError) {
+      lastSyncError = `Orders: ${err?.message ?? "failed"}`;
+    }
+    return [];
+  }
 }
 
 export async function createOrderInDb(params: {
@@ -305,78 +351,46 @@ export async function createOrderInDb(params: {
   status?: UiOrderStatus;
   items: { productId: string; quantity: number; unitPrice: number }[];
 }) {
-  let empId = params.employeeId ?? null;
-  if (!empId) {
-    const { data: userData } = await supabase.auth.getUser();
-    empId = userData.user?.id ?? null;
-  }
-
-  const { data: orderRow, error: orderError } = await supabase
-    .from("orders")
-    .insert({
-      employee_id: empId,
-      customer_id: params.customerId ?? null,
+  try {
+    const { data } = await apiPost("create_order", {
+      customerId: params.customerId ?? null,
       status: toDbStatus(params.status ?? "Pending"),
-      order_type: toDbOrderType(params.mode),
-    })
-    .select()
-    .single();
-
-  if (orderError || !orderRow) {
+      orderType: toDbOrderType(params.mode),
+      items: params.items,
+    });
+    return data;
+  } catch {
     return null;
   }
-
-  if (params.items.length > 0) {
-    const lineItems = params.items.map((item) => ({
-      order_id: orderRow.id,
-      product_id: Number(item.productId),
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-    }));
-
-    await supabase.from("order_items").insert(lineItems);
-  }
-
-  return orderRow;
 }
 
 export async function updateOrderStatusInDb(id: string, status: UiOrderStatus) {
   const numericId = Number(id);
   if (Number.isNaN(numericId)) return;
-
-  await supabase
-    .from("orders")
-    .update({ status: toDbStatus(status) })
-    .eq("id", numericId);
+  await apiPost("update_order_status", {
+    id: numericId,
+    status: toDbStatus(status),
+  }).catch(() => {});
 }
 
 export async function fetchShopSettings() {
-  const { data, error } = await supabase
-    .from("shop_settings")
-    .select("id, low_stock_threshold, updated_by, updated_at")
-    .eq("id", 1)
-    .single();
-
-  if (error) {
+  try {
+    const { data } = await apiGet("shop_settings");
+    return {
+      lowStockThreshold: Number(data?.low_stock_threshold ?? 5),
+      updatedBy: data?.updated_by,
+      updatedAt: data?.updated_at,
+    };
+  } catch {
     return { lowStockThreshold: 5 };
   }
-
-  return {
-    lowStockThreshold: Number(data?.low_stock_threshold ?? 5),
-    updatedBy: data?.updated_by,
-    updatedAt: data?.updated_at,
-  };
 }
 
 export async function fetchProfiles() {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, username, account_type, email, created_at")
-    .order("username", { ascending: true });
-
-  if (error) {
+  try {
+    const { data } = await apiGet("profiles");
+    return data ?? [];
+  } catch {
     return [];
   }
-
-  return data ?? [];
 }

@@ -1,4 +1,9 @@
-import { itemCount, openScreen, useCatalog } from "@/catalogStore";
+import {
+  hydrateCatalog,
+  itemCount,
+  openScreen,
+  useCatalog,
+} from "@/catalogStore";
 import { CategoryCard } from "@/components/CategoryIcon";
 import {
   COLORS,
@@ -12,7 +17,7 @@ import {
 } from "@/components/Ui";
 import { openPayout } from "@/payoutStore";
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -22,20 +27,30 @@ import {
 } from "react-native";
 
 export default function Menu() {
-  const { products, categories } = useCatalog();
+  const { products, categories, loading, syncError } = useCatalog();
   const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<string | null>(
     products[0]?.id ?? null,
   );
 
+  useEffect(() => {
+    if (products.length === 0 && !loading) {
+      void hydrateCatalog();
+    }
+  }, []);
+
   const q = query.trim().toLowerCase();
-  const shown = q
-    ? products.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q),
-      )
-    : products;
+  const shown = products.filter((p) => {
+    const matchesCategory =
+      selectedCategory === "all" ||
+      p.category.toLowerCase() === selectedCategory.toLowerCase();
+    const matchesQuery =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q);
+    return matchesCategory && matchesQuery;
+  });
 
   return (
     <Page
@@ -116,30 +131,55 @@ export default function Menu() {
         style={{ marginTop: 14 * u, marginHorizontal: -22 * u }}
         contentContainerStyle={{ paddingHorizontal: 22 * u, gap: 11 * u }}
       >
-        {categories.map((c) => (
-          <CategoryCard
-            key={c.id}
-            category={c}
-            count={itemCount(products, c)}
-            onPress={() => setQuery(c.id === "all" ? "" : c.name)}
-          />
-        ))}
+        {categories.map((c) => {
+          const isAll = c.id === "all";
+          const isSelected = isAll
+            ? selectedCategory === "all"
+            : selectedCategory.toLowerCase() === c.name.toLowerCase();
+
+          return (
+            <CategoryCard
+              key={c.id}
+              category={c}
+              count={itemCount(products, c)}
+              selected={isSelected}
+              onPress={() => setSelectedCategory(isAll ? "all" : c.name)}
+            />
+          );
+        })}
       </ScrollView>
 
       {/* Product List */}
       <View style={{ marginTop: 14 * u, gap: 12 * u, paddingBottom: 90 * u }}>
-        {q !== "" && shown.length === 0 && (
-          <Text
-            style={{
-              fontFamily: F.reg,
-              fontSize: 13 * u,
-              color: COLORS.navy,
-              textAlign: "center",
-              marginTop: 20 * u,
-            }}
-          >
-            No meals found for "{query.trim()}"
-          </Text>
+        {shown.length === 0 && (
+          <View style={{ alignItems: "center", marginTop: 20 * u, gap: 6 * u }}>
+            <Text
+              style={{
+                fontFamily: F.reg,
+                fontSize: 13 * u,
+                color: COLORS.navy,
+                textAlign: "center",
+              }}
+            >
+              {loading
+                ? "Loading meals..."
+                : q !== ""
+                  ? `No meals found for "${query.trim()}"`
+                  : "No meals in this category"}
+            </Text>
+            {syncError ? (
+              <Text
+                style={{
+                  fontFamily: F.reg,
+                  fontSize: 11 * u,
+                  color: "#E8708C",
+                  textAlign: "center",
+                }}
+              >
+                {syncError}
+              </Text>
+            ) : null}
+          </View>
         )}
 
         {shown.map((p) => {

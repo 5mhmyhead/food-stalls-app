@@ -13,8 +13,10 @@ import {
   type SvgIcon,
 } from "@/components/Ui";
 import { peso } from "@/data/products";
-import { OrderStatus, useManageState } from "@/manageStore";
+import { lastSyncError } from "@/lib/dbSync";
+import { OrderStatus, hydrateOrders, useManageState } from "@/manageStore";
 import { openOrderDetails } from "@/orderDetailsStore";
+import { useEffect } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 
 const look: Record<
@@ -46,6 +48,10 @@ const look: Record<
   },
 };
 
+function formatOrderNumber(id: string) {
+  return /^\d+$/.test(id) ? id.padStart(5, "0") : id;
+}
+
 function OrderThumbStack({
   thumbs,
   fallbackColor,
@@ -60,7 +66,6 @@ function OrderThumbStack({
   const stepX = 9 * u;
   const stepY = 7 * u;
 
-  // Render back-to-front so index 0 (the first item) is on top in front
   const reversed = [...list].map((item, idx) => ({ item, idx })).reverse();
 
   return (
@@ -101,6 +106,12 @@ export default function History() {
   const { products } = useCatalog();
   const productMap = new Map(products.map((p) => [p.id, p]));
 
+  useEffect(() => {
+    if (orders.length === 0) {
+      void hydrateOrders();
+    }
+  }, []);
+
   return (
     <Page
       headerHeight={144}
@@ -112,17 +123,30 @@ export default function History() {
       right={null}
     >
       {orders.length === 0 ? (
-        <Text
-          style={{
-            fontFamily: F.reg,
-            fontSize: 13 * u,
-            color: COLORS.navy,
-            textAlign: "center",
-            marginTop: 40 * u,
-          }}
-        >
-          No orders available
-        </Text>
+        <View style={{ alignItems: "center", marginTop: 40 * u, gap: 6 * u }}>
+          <Text
+            style={{
+              fontFamily: F.reg,
+              fontSize: 13 * u,
+              color: COLORS.navy,
+              textAlign: "center",
+            }}
+          >
+            No orders available
+          </Text>
+          {lastSyncError ? (
+            <Text
+              style={{
+                fontFamily: F.reg,
+                fontSize: 11 * u,
+                color: "#E8708C",
+                textAlign: "center",
+              }}
+            >
+              {lastSyncError}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
 
       <View style={{ gap: 12 * u, paddingBottom: 28 * u }}>
@@ -190,7 +214,7 @@ export default function History() {
                           color: COLORS.navy,
                         }}
                       >
-                        Order #{o.id}
+                        Order #{formatOrderNumber(o.id)}
                       </Text>
                       <Text
                         style={{

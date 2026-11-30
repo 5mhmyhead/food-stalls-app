@@ -27,7 +27,53 @@ const ICON_MAP: Record<string, FC<SvgProps>> = {
   crescent: Crescent,
 };
 
+const ICON_ALIASES: Record<string, FC<SvgProps>> = {
+  "cup-soda": Cups,
+  cup: Cups,
+  drink: Cups,
+  drinks: Cups,
+  beverage: Cups,
+  beverages: Cups,
+  tea: Coffee,
+  latte: Coffee,
+  "egg-fried": Croissant,
+  egg: Croissant,
+  breakfast: Croissant,
+  bakery: Croissant,
+  pastry: Croissant,
+  cookie: Croissant,
+  cookies: Croissant,
+  snack: Croissant,
+  snacks: Croissant,
+  snacks2: Utensils,
+  dessert: Croissant,
+  soup: Bowl,
+  noodles: Bowl,
+  ramen: Bowl,
+  rice: Bowl,
+  sides: Bowl,
+  side: Bowl,
+  salad: Bowl,
+  vegetarian: Bowl,
+  vegan: Bowl,
+  leaf: Bowl,
+  lunch: Burgers,
+  burger: Burgers,
+  dinner: Bbq,
+  meat: Bbq,
+  grill: Bbq,
+  seafood: Fish,
+  "utensils-crossed": Utensils,
+  fork: Utensils,
+  moon: Crescent,
+};
+
 export const ICON_NAMES = Object.keys(ICON_MAP);
+
+function resolveIcon(name?: string): FC<SvgProps> {
+  const key = (name ?? "").trim().toLowerCase();
+  return ICON_MAP[key] ?? ICON_ALIASES[key] ?? Utensils;
+}
 
 export default function CategoryIcon({
   name,
@@ -38,7 +84,7 @@ export default function CategoryIcon({
   size: number;
   color: string;
 }) {
-  const Icon = ICON_MAP[name] ?? Utensils;
+  const Icon = resolveIcon(name);
 
   return <Icon width={size} height={size} color={color} />;
 }
@@ -71,6 +117,12 @@ export function CategoryCard({
   const fontSize =
     fit < 1 ? Math.max(Math.floor(baseSize * fit), 11) : baseSize;
 
+  const normalizedIcon = (category.icon ?? "").trim().toLowerCase();
+  const iconKey =
+    ICON_MAP[normalizedIcon] || ICON_ALIASES[normalizedIcon]
+      ? category.icon
+      : category.name;
+
   return (
     <TouchableOpacity
       activeOpacity={0.85}
@@ -90,7 +142,6 @@ export function CategoryCard({
           justifyContent: "space-between",
         }}
       >
-        {/* Top Row: Category Title aligned right */}
         <Text
           numberOfLines={1}
           style={{
@@ -104,7 +155,6 @@ export function CategoryCard({
           {category.name}
         </Text>
 
-        {/* Bottom Row: Icon on left, Item count on right */}
         <View
           style={{
             flexDirection: "row",
@@ -113,7 +163,7 @@ export function CategoryCard({
           }}
         >
           <CategoryIcon
-            name={category.icon}
+            name={iconKey}
             size={(compact ? 22 : 28) * u}
             color={COLORS.navy}
           />
