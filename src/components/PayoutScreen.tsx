@@ -198,7 +198,7 @@ export default function PayoutScreen() {
                 color: COLORS.navy,
               }}
             >
-              Dave B.
+              Staff
             </Text>
           </View>
         </View>

@@ -32,6 +32,7 @@ import {
   Animated,
   Dimensions,
   Easing,
+  PanResponder,
   Platform,
   StyleSheet,
   Text,
@@ -60,8 +61,59 @@ function Toast() {
   const { notice } = useManageState();
   const loggedIn = useLoggedIn();
   const slide = useRef(new Animated.Value(0)).current;
+  const dragY = useRef(new Animated.Value(0)).current;
+  const dismissing = useRef(false);
+  const autoAnim = useRef<Animated.CompositeAnimation | null>(null);
 
   const visible = notice !== null && (notice.scope === "auth") === !loggedIn;
+
+  const dismissNow = useRef(() => {
+    if (dismissing.current) return;
+    dismissing.current = true;
+    autoAnim.current?.stop();
+    Animated.timing(dragY, {
+      toValue: -160 * u,
+      duration: 180,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: native,
+    }).start(() => {
+      clearNotice();
+    });
+  }).current;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 4,
+      onPanResponderMove: (_, g) => {
+        if (dismissing.current) return;
+        const nextY = g.dy < 0 ? g.dy : g.dy * 0.25;
+        dragY.setValue(nextY);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (dismissing.current) return;
+        if (g.dy < -18 * u || g.vy < -0.35) {
+          dismissNow();
+        } else {
+          Animated.spring(dragY, {
+            toValue: 0,
+            useNativeDriver: native,
+            friction: 7,
+            tension: 90,
+          }).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+        if (dismissing.current) return;
+        Animated.spring(dragY, {
+          toValue: 0,
+          useNativeDriver: native,
+          friction: 7,
+          tension: 90,
+        }).start();
+      },
+    }),
+  ).current;
 
   useEffect(() => {
     if (notice && !visible) clearNotice();
@@ -69,7 +121,10 @@ function Toast() {
 
   useEffect(() => {
     if (!notice || !visible) return;
+    dismissing.current = false;
+    dragY.setValue(0);
     slide.setValue(0);
+
     const animation = Animated.sequence([
       Animated.timing(slide, {
         toValue: 1,
@@ -85,18 +140,20 @@ function Toast() {
         useNativeDriver: native,
       }),
     ]);
+    autoAnim.current = animation;
     animation.start(({ finished }) => {
-      if (finished) clearNotice();
+      if (finished && !dismissing.current) clearNotice();
     });
     return () => animation.stop();
   }, [notice?.id, visible]);
 
   if (!notice || !visible) return null;
 
-  const translateY = slide.interpolate({
+  const enterTranslateY = slide.interpolate({
     inputRange: [0, 1],
     outputRange: [-160 * u, 0],
   });
+  const translateY = Animated.add(enterTranslateY, dragY);
   const opacity = slide.interpolate({
     inputRange: [0, 0.4, 1],
     outputRange: [0, 1, 1],
@@ -105,7 +162,7 @@ function Toast() {
 
   return (
     <View
-      pointerEvents="none"
+      pointerEvents="box-none"
       style={{
         position: "absolute",
         top: 28 * u,
@@ -117,6 +174,7 @@ function Toast() {
       }}
     >
       <Animated.View
+        {...panResponder.panHandlers}
         style={{
           width: FW - 36 * u,
           flexDirection: "row",

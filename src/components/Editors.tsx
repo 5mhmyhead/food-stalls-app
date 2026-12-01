@@ -23,12 +23,14 @@ import {
   TintedIcon,
   u,
 } from "@/components/Ui";
-import { peso } from "@/data/products";
+import { Product, peso } from "@/data/products";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+  Animated,
   Image,
+  PanResponder,
   Platform,
   ScrollView,
   StyleSheet,
@@ -63,6 +65,7 @@ const ICONS = [
 ];
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const DELETE_REVEAL_WIDTH = 56 * u;
 
 function PlaceholderInput({
   value,
@@ -128,6 +131,199 @@ function FieldLabel({ label }: { label: string }) {
   );
 }
 
+function SwipeableProductRow({
+  product: p,
+  onEdit,
+  onDelete,
+}: {
+  product: Product;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const isOpen = useRef(false);
+  const [active, setActive] = useState(false);
+
+  const snapTo = (target: number) => {
+    const open = target < 0;
+    isOpen.current = open;
+    setActive(open);
+    Animated.spring(translateX, {
+      toValue: target,
+      useNativeDriver: true,
+      friction: 8,
+      tension: 80,
+    }).start();
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+      onPanResponderGrant: () => setActive(true),
+      onPanResponderMove: (_, g) => {
+        const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+        const next = Math.min(
+          0,
+          Math.max(-(DELETE_REVEAL_WIDTH + 12 * u), base + g.dx),
+        );
+        translateX.setValue(next);
+      },
+      onPanResponderRelease: (_, g) => {
+        const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+        const current = base + g.dx;
+        if (current < -DELETE_REVEAL_WIDTH * 0.45) {
+          snapTo(-DELETE_REVEAL_WIDTH);
+        } else {
+          snapTo(0);
+        }
+      },
+      onPanResponderTerminate: () => {
+        snapTo(isOpen.current ? -DELETE_REVEAL_WIDTH : 0);
+      },
+    }),
+  ).current;
+
+  const hasDiscount = p.old > p.price;
+
+  return (
+    <View
+      style={{
+        position: "relative",
+        borderRadius: 18 * u,
+        overflow: "hidden",
+        backgroundColor: COLORS.pink,
+      }}
+    >
+      {/* Right Delete Tab Revealed Behind Card */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          snapTo(0);
+          onDelete();
+        }}
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: DELETE_REVEAL_WIDTH,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="trash-outline" size={20 * u} color="#FFFFFF" />
+      </TouchableOpacity>
+
+      {/* Foreground Card (slides left, keeping rounded right edge over the pink background) */}
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ transform: [{ translateX }] }}
+      >
+        <Card
+          selected={active}
+          style={{
+            padding: 12 * u,
+            borderRadius: 18 * u,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12 * u,
+            }}
+          >
+            <Thumb
+              width={132 * u}
+              height={88}
+              color={p.color}
+              source={p.image ? { uri: p.image } : undefined}
+            />
+
+            <View style={{ flex: 1, alignItems: "flex-end" }}>
+              {/* 1. Product Name */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: F.semi,
+                  fontSize: 16 * u,
+                  lineHeight: 20 * u,
+                  color: COLORS.navy,
+                }}
+              >
+                {p.name}
+              </Text>
+
+              {/* 2. Category */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: F.reg,
+                  fontSize: 11.5 * u,
+                  lineHeight: 15 * u,
+                  color: COLORS.navy,
+                  marginTop: 2 * u,
+                }}
+              >
+                {p.category}
+              </Text>
+
+              {/* 3. Price and Discount */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  gap: 4 * u,
+                  marginTop: 2 * u,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: F.semi,
+                    fontSize: 11.5 * u,
+                    lineHeight: 15 * u,
+                    color: COLORS.navy,
+                  }}
+                >
+                  {peso(p.price)}
+                </Text>
+                {hasDiscount ? (
+                  <Text
+                    style={{
+                      fontFamily: F.semi,
+                      fontSize: 11 * u,
+                      lineHeight: 15 * u,
+                      color: COLORS.pink,
+                    }}
+                  >
+                    ({p.discount} off)
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Edit Button */}
+              <View style={{ width: 145 * u, marginTop: 10 * u }}>
+                <PillButton
+                  title="Edit Product"
+                  onPress={() => {
+                    if (isOpen.current) {
+                      snapTo(0);
+                      return;
+                    }
+                    onEdit();
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        </Card>
+      </Animated.View>
+    </View>
+  );
+}
+
 export function EditProducts() {
   const { products } = useCatalog();
 
@@ -147,70 +343,14 @@ export function EditProducts() {
         </View>
       </Card>
 
-      <View style={{ gap: 12 * u, marginTop: 16 * u }}>
+      <View style={{ gap: 12 * u, marginTop: 16 * u, paddingBottom: 24 * u }}>
         {products.map((p) => (
-          <Card key={p.id} style={{ padding: 8 * u }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10 * u,
-              }}
-            >
-              <Thumb
-                width={120 * u}
-                height={70}
-                color={p.color}
-                source={p.image ? { uri: p.image } : undefined}
-              />
-              <View style={{ flex: 1, alignItems: "flex-end" }}>
-                <Text
-                  style={{
-                    fontFamily: F.semi,
-                    fontSize: 13 * u,
-                    color: COLORS.navy,
-                  }}
-                >
-                  {p.name}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: F.reg,
-                    fontSize: 9 * u,
-                    color: COLORS.navy,
-                  }}
-                >
-                  {p.category} · {peso(p.price)}
-                  {p.old > p.price ? ` (${p.discount} off)` : ""}
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8 * u,
-                    marginTop: 10 * u,
-                  }}
-                >
-                  <TouchableOpacity
-                    onPress={() => deleteProduct(p.id)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons
-                      name="trash-outline"
-                      size={20 * u}
-                      color={COLORS.pink}
-                    />
-                  </TouchableOpacity>
-                  <View style={{ width: 110 * u }}>
-                    <PillButton
-                      title="Edit Product"
-                      onPress={() => openScreen("item", p.id)}
-                    />
-                  </View>
-                </View>
-              </View>
-            </View>
-          </Card>
+          <SwipeableProductRow
+            key={p.id}
+            product={p}
+            onEdit={() => openScreen("item", p.id)}
+            onDelete={() => void deleteProduct(p.id)}
+          />
         ))}
       </View>
     </Page>
@@ -310,7 +450,6 @@ export function EditItem() {
   const existing = products.find((p) => p.id === editingId);
   const choices = categories;
 
-  // If product has an active discount, `existing.old` is the base price and `existing.price` is the discounted price
   const initialBasePrice = existing
     ? String(existing.old > existing.price ? existing.old : existing.price)
     : "";
@@ -374,7 +513,7 @@ export function EditItem() {
 
   const onSave = () => {
     if (!valid) return;
-    saveProduct({
+    void saveProduct({
       id: existing ? existing.id : null,
       name: name.trim(),
       description: description.trim(),
@@ -384,7 +523,6 @@ export function EditItem() {
       stock: stockNum,
       image,
     });
-    goBack();
   };
 
   return (
@@ -665,18 +803,16 @@ export function CategoryForm() {
   const count = existing ? itemCount(products, existing) : 0;
   const ready = name.trim().length > 0;
 
-  const onSave = () => {
-    const error = saveCategory(existing ? existing.id : null, name, icon);
+  const onSave = async () => {
+    const error = await saveCategory(existing ? existing.id : null, name, icon);
     if (error) {
       setMessage(error);
-      return;
     }
-    goBack();
   };
 
   const onDelete = () => {
     if (!existing) return;
-    deleteCategory(existing.id);
+    void deleteCategory(existing.id);
     goBack();
   };
 

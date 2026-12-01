@@ -53,7 +53,7 @@ function getApiBaseUrl(): string {
     : "http://localhost:8081";
 }
 
-export default function recover({ go }: { go?: Go }) {
+export default function Recover({ go }: { go?: Go }) {
   const router = useRouter();
   const { width: SW, height: SH } = useWindowDimensions();
 
@@ -199,6 +199,9 @@ export default function recover({ go }: { go?: Go }) {
                     placeholderTextColor="rgba(36, 55, 89, 0.42)"
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoComplete="off"
+                    textContentType="none"
+                    importantForAutofill="no"
                     autoCorrect={false}
                     editable={!sending}
                     selectionColor={COLORS.pink}
@@ -338,7 +341,13 @@ const createStyles = (u: number) =>
       fontSize: 12 * u,
       color: COLORS.navy,
       paddingVertical: 0,
-      ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+      ...(Platform.OS === "web"
+        ? ({
+            outlineStyle: "none",
+            WebkitBoxShadow: `0 0 0 1000px ${COLORS.inputBg} inset`,
+            WebkitTextFillColor: COLORS.navy,
+          } as any)
+        : {}),
     },
     btn: {
       width: "100%",
