@@ -34,6 +34,9 @@ type Go = (page: string, message?: string, params?: { email?: string }) => void;
 
 function getApiBaseUrl(): string {
   if (Platform.OS === "web") return "";
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (apiUrl) return apiUrl.replace(/\/$/, "");
+
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     if (hostUri.includes("exp.direct")) {
