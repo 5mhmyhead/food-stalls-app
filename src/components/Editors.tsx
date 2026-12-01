@@ -29,6 +29,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import {
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -83,21 +84,47 @@ function PlaceholderInput({
       placeholderTextColor="#5C6475"
       onChangeText={onChangeText}
       multiline={multiline}
-      keyboardType={numeric ? "numeric" : "default"}
+      keyboardType={numeric ? "decimal-pad" : "default"}
+      autoComplete="off"
+      textContentType="none"
+      importantForAutofill="no"
       selectionColor="#E8708C"
-      style={{
-        backgroundColor: COLORS.card,
-        borderRadius: (multiline ? 14 : 10) * u,
-        height: (multiline ? 96 : 38) * u,
-        paddingHorizontal: 14 * u,
-        paddingTop: multiline ? 12 * u : 0,
-        paddingBottom: 0,
-        textAlignVertical: multiline ? "top" : "center",
-        fontFamily: F.reg,
-        fontSize: 12 * u,
-        color: COLORS.navy,
-      }}
+      style={[
+        {
+          backgroundColor: COLORS.card,
+          borderRadius: (multiline ? 14 : 10) * u,
+          height: (multiline ? 96 : 38) * u,
+          paddingHorizontal: 14 * u,
+          paddingTop: multiline ? 12 * u : 0,
+          paddingBottom: 0,
+          textAlignVertical: multiline ? "top" : "center",
+          fontFamily: F.reg,
+          fontSize: 12 * u,
+          color: COLORS.navy,
+        },
+        Platform.OS === "web" &&
+          ({
+            outlineStyle: "none",
+            WebkitBoxShadow: `0 0 0 1000px ${COLORS.card} inset`,
+            WebkitTextFillColor: COLORS.navy,
+          } as any),
+      ]}
     />
+  );
+}
+
+function FieldLabel({ label }: { label: string }) {
+  return (
+    <Text
+      style={{
+        fontFamily: F.bold,
+        fontSize: 13 * u,
+        color: COLORS.navy,
+        marginBottom: 6 * u,
+      }}
+    >
+      {label}
+    </Text>
   );
 }
 
@@ -154,6 +181,7 @@ export function EditProducts() {
                   }}
                 >
                   {p.category} · {peso(p.price)}
+                  {p.old > p.price ? ` (${p.discount} off)` : ""}
                 </Text>
                 <View
                   style={{
@@ -282,23 +310,50 @@ export function EditItem() {
   const existing = products.find((p) => p.id === editingId);
   const choices = categories;
 
+  // If product has an active discount, `existing.old` is the base price and `existing.price` is the discounted price
+  const initialBasePrice = existing
+    ? String(existing.old > existing.price ? existing.old : existing.price)
+    : "";
+  const initialDiscountPrice =
+    existing && existing.old > existing.price ? String(existing.price) : "";
+
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [category, setCategory] = useState(
     existing?.category ?? choices[0]?.name ?? "All Meals",
   );
-  const [price, setPrice] = useState(existing ? String(existing.price) : "");
+  const [price, setPrice] = useState(initialBasePrice);
+  const [discountPrice, setDiscountPrice] = useState(initialDiscountPrice);
   const [stock, setStock] = useState(existing ? String(existing.stock) : "");
   const [image, setImage] = useState<string | undefined>(existing?.image);
   const [imageMessage, setImageMessage] = useState("");
 
-  const priceNum = parseFloat(price);
+  const basePriceNum = parseFloat(price);
+  const parsedDiscountNum = parseFloat(discountPrice);
+  const hasValidDiscount =
+    discountPrice.trim().length > 0 &&
+    !isNaN(parsedDiscountNum) &&
+    parsedDiscountNum > 0 &&
+    !isNaN(basePriceNum) &&
+    parsedDiscountNum < basePriceNum;
+
+  const discountInvalid =
+    discountPrice.trim().length > 0 &&
+    (isNaN(parsedDiscountNum) ||
+      parsedDiscountNum < 0 ||
+      (!isNaN(basePriceNum) && parsedDiscountNum >= basePriceNum));
+
   const stockNum = parseInt(stock || "0", 10);
   const valid =
     name.trim().length > 0 &&
-    !isNaN(priceNum) &&
-    priceNum >= 0 &&
-    !isNaN(stockNum);
+    !isNaN(basePriceNum) &&
+    basePriceNum >= 0 &&
+    !isNaN(stockNum) &&
+    !discountInvalid;
+
+  const discountPercent = hasValidDiscount
+    ? Math.round(((basePriceNum - parsedDiscountNum) / basePriceNum) * 100)
+    : 0;
 
   const pickImage = async () => {
     setImageMessage("");
@@ -324,7 +379,8 @@ export function EditItem() {
       name: name.trim(),
       description: description.trim(),
       category,
-      price: priceNum,
+      price: hasValidDiscount ? parsedDiscountNum : basePriceNum,
+      old: hasValidDiscount ? basePriceNum : 0,
       stock: stockNum,
       image,
     });
@@ -453,18 +509,9 @@ export function EditItem() {
         />
       </View>
 
-      {/* Grey Category Cards (scoped only to EditItem) */}
+      {/* Category Cards */}
       <View style={{ marginTop: 18 * u }}>
-        <Text
-          style={{
-            fontFamily: F.bold,
-            fontSize: 13 * u,
-            color: COLORS.navy,
-            marginBottom: 8 * u,
-          }}
-        >
-          Category
-        </Text>
+        <FieldLabel label="Category" />
 
         <ScrollView
           horizontal
@@ -516,21 +563,78 @@ export function EditItem() {
         </ScrollView>
       </View>
 
-      {/* Price & Stock Inputs */}
-      <View style={{ gap: 10 * u, marginTop: 16 * u }}>
-        <PlaceholderInput
-          value={price}
-          placeholder="Product Price"
-          onChangeText={setPrice}
-          numeric
-        />
+      {/* Price, Discount & Stock Inputs */}
+      <View style={{ gap: 14 * u, marginTop: 16 * u }}>
+        <View>
+          <FieldLabel label="Price" />
+          <PlaceholderInput
+            value={price}
+            placeholder="Product Price"
+            onChangeText={setPrice}
+            numeric
+          />
+        </View>
 
-        <PlaceholderInput
-          value={stock}
-          placeholder="Product Stock"
-          onChangeText={setStock}
-          numeric
-        />
+        <View>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 6 * u,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: F.bold,
+                fontSize: 13 * u,
+                color: COLORS.navy,
+              }}
+            >
+              Discount
+            </Text>
+            {hasValidDiscount ? (
+              <Text
+                style={{
+                  fontFamily: F.semi,
+                  fontSize: 10.5 * u,
+                  color: COLORS.pink,
+                }}
+              >
+                {discountPercent}% OFF (Saves{" "}
+                {peso(basePriceNum - parsedDiscountNum)})
+              </Text>
+            ) : null}
+          </View>
+          <PlaceholderInput
+            value={discountPrice}
+            placeholder="Discount Price"
+            onChangeText={setDiscountPrice}
+            numeric
+          />
+          {discountInvalid ? (
+            <Text
+              style={{
+                fontFamily: F.reg,
+                fontSize: 10.5 * u,
+                color: COLORS.pink,
+                marginTop: 4 * u,
+              }}
+            >
+              Discount price must be less than the regular price.
+            </Text>
+          ) : null}
+        </View>
+
+        <View>
+          <FieldLabel label="Stock" />
+          <PlaceholderInput
+            value={stock}
+            placeholder="Product Stock"
+            onChangeText={setStock}
+            numeric
+          />
+        </View>
       </View>
 
       <View
@@ -662,6 +766,9 @@ export function CategoryForm() {
                 setName(t);
                 setMessage("");
               }}
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
               autoCorrect={false}
               selectionColor="#E8708C"
               style={{

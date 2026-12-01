@@ -18,6 +18,7 @@ import { openPayout } from "@/payoutStore";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
+  Platform,
   ScrollView,
   Text,
   TextInput,
@@ -28,7 +29,7 @@ import {
 const stepBtn = {
   height: 26 * u,
   width: 48 * u,
-  borderRadius: 13 * u,
+  borderRadius: 11 * u,
   backgroundColor: COLORS.pink,
   alignItems: "center" as const,
   justifyContent: "center" as const,
@@ -159,13 +160,26 @@ export default function Orders() {
           placeholderTextColor="#243759"
           value={query}
           onChangeText={setQuery}
-          style={{
-            flex: 1,
-            fontFamily: F.reg,
-            fontSize: 12.5 * u,
-            color: "#243759",
-            paddingVertical: 0,
-          }}
+          autoComplete="off"
+          textContentType="none"
+          importantForAutofill="no"
+          autoCorrect={false}
+          autoCapitalize="none"
+          style={[
+            {
+              flex: 1,
+              fontFamily: F.reg,
+              fontSize: 12.5 * u,
+              color: "#243759",
+              paddingVertical: 0,
+            },
+            Platform.OS === "web" &&
+              ({
+                outlineStyle: "none",
+                WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                WebkitTextFillColor: "#243759",
+              } as any),
+          ]}
         />
         {query.length > 0 && (
           <TouchableOpacity onPress={() => setQuery("")} hitSlop={8}>
@@ -332,23 +346,27 @@ export default function Orders() {
         }}
       >
         {shown.map((p) => {
-          const n = qty[p.id] ?? 0;
+          const soldOut = !p.available || p.stock <= 0;
+          const n = soldOut ? 0 : (qty[p.id] ?? 0);
+
           return (
             <Card
               key={p.id}
-              selected={n > 0}
+              selected={!soldOut && n > 0}
               style={{ width: cardWidth, padding: 8 * u }}
             >
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => selectProduct(p.id)}
               >
-                <Thumb
-                  width="100%"
-                  height={86}
-                  color={p.color}
-                  source={p.image ? { uri: p.image } : undefined}
-                />
+                <View style={{ opacity: soldOut ? 0.45 : 1 }}>
+                  <Thumb
+                    width="100%"
+                    height={86}
+                    color={p.color}
+                    source={p.image ? { uri: p.image } : undefined}
+                  />
+                </View>
                 <View style={{ paddingHorizontal: 4 * u, paddingTop: 8 * u }}>
                   <Heading size={18}>{p.name}</Heading>
                   <Text
@@ -381,7 +399,9 @@ export default function Orders() {
                         style={{
                           fontFamily: F.reg,
                           fontSize: 10 * u,
-                          color: COLORS.pink,
+                          color: soldOut
+                            ? "rgba(232, 112, 140, 0.55)"
+                            : COLORS.pink,
                           textDecorationLine: "line-through",
                         }}
                       >
@@ -392,49 +412,71 @@ export default function Orders() {
                 </View>
               </TouchableOpacity>
 
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: "#FFFFFF",
-                  borderWidth: 1,
-                  borderColor: COLORS.pink,
-                  borderRadius: 999,
-                  padding: 3 * u,
-                  marginTop: 8 * u,
-                  marginBottom: 2 * u,
-                }}
-              >
-                {n > 0 ? (
-                  <TouchableOpacity
-                    style={stepBtn}
-                    onPress={() => changeQty(p.id, -1)}
-                  >
-                    <Ionicons name="remove" size={16 * u} color="#FFFFFF" />
-                  </TouchableOpacity>
-                ) : (
-                  <View style={{ width: stepBtn.width }} />
-                )}
-
-                <Text
+              {soldOut ? (
+                <View
                   style={{
-                    flex: 1,
-                    fontFamily: F.semi,
-                    fontSize: 13 * u,
-                    color: COLORS.navy,
-                    textAlign: "center",
+                    height: 32 * u,
+                    backgroundColor: "#F5ECEA",
+                    borderRadius: 11 * u,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginTop: 8 * u,
+                    marginBottom: 2 * u,
                   }}
                 >
-                  {n}
-                </Text>
-
-                <TouchableOpacity
-                  style={stepBtn}
-                  onPress={() => changeQty(p.id, 1)}
+                  <Text
+                    style={{
+                      fontFamily: F.bold,
+                      fontSize: 16 * u,
+                      color: "#5D6370",
+                    }}
+                  >
+                    Sold out
+                  </Text>
+                </View>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: "#F5ECEA",
+                    borderRadius: 11 * u,
+                    padding: 3 * u,
+                    marginTop: 8 * u,
+                    marginBottom: 2 * u,
+                  }}
                 >
-                  <Ionicons name="add" size={16 * u} color="#FFFFFF" />
-                </TouchableOpacity>
-              </View>
+                  {n > 0 ? (
+                    <TouchableOpacity
+                      style={stepBtn}
+                      onPress={() => changeQty(p.id, -1)}
+                    >
+                      <Ionicons name="remove" size={16 * u} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ width: stepBtn.width }} />
+                  )}
+
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: F.semi,
+                      fontSize: 13 * u,
+                      color: COLORS.navy,
+                      textAlign: "center",
+                    }}
+                  >
+                    {n}
+                  </Text>
+
+                  <TouchableOpacity
+                    style={stepBtn}
+                    onPress={() => changeQty(p.id, 1)}
+                  >
+                    <Ionicons name="add" size={16 * u} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              )}
             </Card>
           );
         })}
