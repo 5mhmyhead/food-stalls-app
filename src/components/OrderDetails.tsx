@@ -134,7 +134,7 @@ export default function OrderDetailsScreen() {
               marginTop: 2 * u,
             }}
           >
-            {order.cashier ?? "Dave B."}
+            {order.cashier ?? "Staff"}
           </Text>
         </View>
       </Card>

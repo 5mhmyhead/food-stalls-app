@@ -269,6 +269,9 @@ export function Field({
           onChangeText={onChangeText}
           secureTextEntry={secure && !visible}
           autoCapitalize="none"
+          autoComplete="off"
+          textContentType="none"
+          importantForAutofill="no"
           autoCorrect={false}
           selectionColor="#E8708C"
           style={{
@@ -277,7 +280,13 @@ export function Field({
             fontSize: 13 * u,
             color: "#243759",
             paddingVertical: 0,
-            ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+            ...(Platform.OS === "web"
+              ? ({
+                  outlineStyle: "none",
+                  WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                  WebkitTextFillColor: "#243759",
+                } as any)
+              : {}),
           }}
         />
         {secure && (

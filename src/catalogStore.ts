@@ -182,6 +182,7 @@ type ProductInput = {
   description: string;
   category: string;
   price: number;
+  old?: number;
   stock: number;
   image?: string;
 };
@@ -197,17 +198,21 @@ export async function saveProduct(input: ProductInput) {
       ? Number(matchedCat.id)
       : 1;
 
+  const basePrice =
+    input.old !== undefined && input.old > input.price ? input.old : 0;
+  const discount =
+    basePrice > input.price
+      ? `${Math.round(((basePrice - input.price) / basePrice) * 100)}%`
+      : "0%";
+
   if (existing) {
-    const discount =
-      existing.old > input.price
-        ? `${Math.round(((existing.old - input.price) / existing.old) * 100)}%`
-        : "0%";
     const updated: Product = {
       ...existing,
       name: input.name,
       description: input.description,
       category: input.category,
       price: input.price,
+      old: basePrice,
       stock: input.stock,
       available: input.stock > 0,
       discount,
@@ -226,7 +231,7 @@ export async function saveProduct(input: ProductInput) {
       name: input.name,
       description: input.description,
       price: input.price,
-      old: existing.old,
+      old: basePrice,
       stock: input.stock,
       image: input.image,
     });
@@ -240,9 +245,9 @@ export async function saveProduct(input: ProductInput) {
     description: input.description,
     category: input.category,
     price: input.price,
-    old: 0,
+    old: basePrice,
     stock: input.stock,
-    discount: "0%",
+    discount,
     available: input.stock > 0,
     color: palette[state.products.length % palette.length],
     image: input.image,
@@ -259,6 +264,7 @@ export async function saveProduct(input: ProductInput) {
     name: input.name,
     description: input.description,
     price: input.price,
+    old: basePrice,
     stock: input.stock,
     image: input.image,
   });

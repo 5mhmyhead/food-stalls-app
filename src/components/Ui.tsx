@@ -334,13 +334,23 @@ export function SearchBar({
         placeholderTextColor="#243759"
         value={value}
         onChangeText={onChangeText}
+        autoComplete="off"
+        textContentType="none"
+        importantForAutofill="no"
+        autoCorrect={false}
         style={{
           flex: 1,
           fontFamily: F.reg,
           fontSize: 13 * u,
           color: "#243759",
           paddingVertical: 0,
-          ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : {}),
+          ...(Platform.OS === "web"
+            ? ({
+                outlineStyle: "none",
+                WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                WebkitTextFillColor: "#243759",
+              } as any)
+            : {}),
         }}
       />
       {value.length > 0 && (

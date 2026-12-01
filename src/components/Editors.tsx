@@ -23,12 +23,15 @@ import {
   TintedIcon,
   u,
 } from "@/components/Ui";
-import { peso } from "@/data/products";
+import { Product, peso } from "@/data/products";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
+  Animated,
   Image,
+  PanResponder,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -62,6 +65,7 @@ const ICONS = [
 ];
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const DELETE_REVEAL_WIDTH = 56 * u;
 
 function PlaceholderInput({
   value,
@@ -83,21 +87,240 @@ function PlaceholderInput({
       placeholderTextColor="#5C6475"
       onChangeText={onChangeText}
       multiline={multiline}
-      keyboardType={numeric ? "numeric" : "default"}
+      keyboardType={numeric ? "decimal-pad" : "default"}
+      autoComplete="off"
+      textContentType="none"
+      importantForAutofill="no"
       selectionColor="#E8708C"
-      style={{
-        backgroundColor: COLORS.card,
-        borderRadius: (multiline ? 14 : 10) * u,
-        height: (multiline ? 96 : 38) * u,
-        paddingHorizontal: 14 * u,
-        paddingTop: multiline ? 12 * u : 0,
-        paddingBottom: 0,
-        textAlignVertical: multiline ? "top" : "center",
-        fontFamily: F.reg,
-        fontSize: 12 * u,
-        color: COLORS.navy,
-      }}
+      style={[
+        {
+          backgroundColor: COLORS.card,
+          borderRadius: (multiline ? 14 : 10) * u,
+          height: (multiline ? 96 : 38) * u,
+          paddingHorizontal: 14 * u,
+          paddingTop: multiline ? 12 * u : 0,
+          paddingBottom: 0,
+          textAlignVertical: multiline ? "top" : "center",
+          fontFamily: F.reg,
+          fontSize: 12 * u,
+          color: COLORS.navy,
+        },
+        Platform.OS === "web" &&
+          ({
+            outlineStyle: "none",
+            WebkitBoxShadow: `0 0 0 1000px ${COLORS.card} inset`,
+            WebkitTextFillColor: COLORS.navy,
+          } as any),
+      ]}
     />
+  );
+}
+
+function FieldLabel({ label }: { label: string }) {
+  return (
+    <Text
+      style={{
+        fontFamily: F.bold,
+        fontSize: 13 * u,
+        color: COLORS.navy,
+        marginBottom: 6 * u,
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+function SwipeableProductRow({
+  product: p,
+  onEdit,
+  onDelete,
+}: {
+  product: Product;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const isOpen = useRef(false);
+  const [active, setActive] = useState(false);
+
+  const snapTo = (target: number) => {
+    const open = target < 0;
+    isOpen.current = open;
+    setActive(open);
+    Animated.spring(translateX, {
+      toValue: target,
+      useNativeDriver: true,
+      friction: 8,
+      tension: 80,
+    }).start();
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+      onPanResponderGrant: () => setActive(true),
+      onPanResponderMove: (_, g) => {
+        const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+        const next = Math.min(
+          0,
+          Math.max(-(DELETE_REVEAL_WIDTH + 12 * u), base + g.dx),
+        );
+        translateX.setValue(next);
+      },
+      onPanResponderRelease: (_, g) => {
+        const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+        const current = base + g.dx;
+        if (current < -DELETE_REVEAL_WIDTH * 0.45) {
+          snapTo(-DELETE_REVEAL_WIDTH);
+        } else {
+          snapTo(0);
+        }
+      },
+      onPanResponderTerminate: () => {
+        snapTo(isOpen.current ? -DELETE_REVEAL_WIDTH : 0);
+      },
+    }),
+  ).current;
+
+  const hasDiscount = p.old > p.price;
+
+  return (
+    <View
+      style={{
+        position: "relative",
+        borderRadius: 18 * u,
+        overflow: "hidden",
+        backgroundColor: COLORS.pink,
+      }}
+    >
+      {/* Right Delete Tab Revealed Behind Card */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          snapTo(0);
+          onDelete();
+        }}
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: DELETE_REVEAL_WIDTH,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="trash-outline" size={20 * u} color="#FFFFFF" />
+      </TouchableOpacity>
+
+      {/* Foreground Card (slides left, keeping rounded right edge over the pink background) */}
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ transform: [{ translateX }] }}
+      >
+        <Card
+          selected={active}
+          style={{
+            padding: 12 * u,
+            borderRadius: 18 * u,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12 * u,
+            }}
+          >
+            <Thumb
+              width={132 * u}
+              height={88}
+              color={p.color}
+              source={p.image ? { uri: p.image } : undefined}
+            />
+
+            <View style={{ flex: 1, alignItems: "flex-end" }}>
+              {/* 1. Product Name */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: F.semi,
+                  fontSize: 16 * u,
+                  lineHeight: 20 * u,
+                  color: COLORS.navy,
+                }}
+              >
+                {p.name}
+              </Text>
+
+              {/* 2. Category */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: F.reg,
+                  fontSize: 11.5 * u,
+                  lineHeight: 15 * u,
+                  color: COLORS.navy,
+                  marginTop: 2 * u,
+                }}
+              >
+                {p.category}
+              </Text>
+
+              {/* 3. Price and Discount */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  gap: 4 * u,
+                  marginTop: 2 * u,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: F.semi,
+                    fontSize: 11.5 * u,
+                    lineHeight: 15 * u,
+                    color: COLORS.navy,
+                  }}
+                >
+                  {peso(p.price)}
+                </Text>
+                {hasDiscount ? (
+                  <Text
+                    style={{
+                      fontFamily: F.semi,
+                      fontSize: 11 * u,
+                      lineHeight: 15 * u,
+                      color: COLORS.pink,
+                    }}
+                  >
+                    ({p.discount} off)
+                  </Text>
+                ) : null}
+              </View>
+
+              {/* Edit Button */}
+              <View style={{ width: 145 * u, marginTop: 10 * u }}>
+                <PillButton
+                  title="Edit Product"
+                  onPress={() => {
+                    if (isOpen.current) {
+                      snapTo(0);
+                      return;
+                    }
+                    onEdit();
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        </Card>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -120,69 +343,14 @@ export function EditProducts() {
         </View>
       </Card>
 
-      <View style={{ gap: 12 * u, marginTop: 16 * u }}>
+      <View style={{ gap: 12 * u, marginTop: 16 * u, paddingBottom: 24 * u }}>
         {products.map((p) => (
-          <Card key={p.id} style={{ padding: 8 * u }}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10 * u,
-              }}
-            >
-              <Thumb
-                width={120 * u}
-                height={70}
-                color={p.color}
-                source={p.image ? { uri: p.image } : undefined}
-              />
-              <View style={{ flex: 1, alignItems: "flex-end" }}>
-                <Text
-                  style={{
-                    fontFamily: F.semi,
-                    fontSize: 13 * u,
-                    color: COLORS.navy,
-                  }}
-                >
-                  {p.name}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: F.reg,
-                    fontSize: 9 * u,
-                    color: COLORS.navy,
-                  }}
-                >
-                  {p.category} · {peso(p.price)}
-                </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 8 * u,
-                    marginTop: 10 * u,
-                  }}
-                >
-                  <TouchableOpacity
-                    onPress={() => deleteProduct(p.id)}
-                    activeOpacity={0.85}
-                  >
-                    <Ionicons
-                      name="trash-outline"
-                      size={20 * u}
-                      color={COLORS.pink}
-                    />
-                  </TouchableOpacity>
-                  <View style={{ width: 110 * u }}>
-                    <PillButton
-                      title="Edit Product"
-                      onPress={() => openScreen("item", p.id)}
-                    />
-                  </View>
-                </View>
-              </View>
-            </View>
-          </Card>
+          <SwipeableProductRow
+            key={p.id}
+            product={p}
+            onEdit={() => openScreen("item", p.id)}
+            onDelete={() => void deleteProduct(p.id)}
+          />
         ))}
       </View>
     </Page>
@@ -282,23 +450,49 @@ export function EditItem() {
   const existing = products.find((p) => p.id === editingId);
   const choices = categories;
 
+  const initialBasePrice = existing
+    ? String(existing.old > existing.price ? existing.old : existing.price)
+    : "";
+  const initialDiscountPrice =
+    existing && existing.old > existing.price ? String(existing.price) : "";
+
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [category, setCategory] = useState(
     existing?.category ?? choices[0]?.name ?? "All Meals",
   );
-  const [price, setPrice] = useState(existing ? String(existing.price) : "");
+  const [price, setPrice] = useState(initialBasePrice);
+  const [discountPrice, setDiscountPrice] = useState(initialDiscountPrice);
   const [stock, setStock] = useState(existing ? String(existing.stock) : "");
   const [image, setImage] = useState<string | undefined>(existing?.image);
   const [imageMessage, setImageMessage] = useState("");
 
-  const priceNum = parseFloat(price);
+  const basePriceNum = parseFloat(price);
+  const parsedDiscountNum = parseFloat(discountPrice);
+  const hasValidDiscount =
+    discountPrice.trim().length > 0 &&
+    !isNaN(parsedDiscountNum) &&
+    parsedDiscountNum > 0 &&
+    !isNaN(basePriceNum) &&
+    parsedDiscountNum < basePriceNum;
+
+  const discountInvalid =
+    discountPrice.trim().length > 0 &&
+    (isNaN(parsedDiscountNum) ||
+      parsedDiscountNum < 0 ||
+      (!isNaN(basePriceNum) && parsedDiscountNum >= basePriceNum));
+
   const stockNum = parseInt(stock || "0", 10);
   const valid =
     name.trim().length > 0 &&
-    !isNaN(priceNum) &&
-    priceNum >= 0 &&
-    !isNaN(stockNum);
+    !isNaN(basePriceNum) &&
+    basePriceNum >= 0 &&
+    !isNaN(stockNum) &&
+    !discountInvalid;
+
+  const discountPercent = hasValidDiscount
+    ? Math.round(((basePriceNum - parsedDiscountNum) / basePriceNum) * 100)
+    : 0;
 
   const pickImage = async () => {
     setImageMessage("");
@@ -319,16 +513,16 @@ export function EditItem() {
 
   const onSave = () => {
     if (!valid) return;
-    saveProduct({
+    void saveProduct({
       id: existing ? existing.id : null,
       name: name.trim(),
       description: description.trim(),
       category,
-      price: priceNum,
+      price: hasValidDiscount ? parsedDiscountNum : basePriceNum,
+      old: hasValidDiscount ? basePriceNum : 0,
       stock: stockNum,
       image,
     });
-    goBack();
   };
 
   return (
@@ -453,18 +647,9 @@ export function EditItem() {
         />
       </View>
 
-      {/* Grey Category Cards (scoped only to EditItem) */}
+      {/* Category Cards */}
       <View style={{ marginTop: 18 * u }}>
-        <Text
-          style={{
-            fontFamily: F.bold,
-            fontSize: 13 * u,
-            color: COLORS.navy,
-            marginBottom: 8 * u,
-          }}
-        >
-          Category
-        </Text>
+        <FieldLabel label="Category" />
 
         <ScrollView
           horizontal
@@ -516,21 +701,78 @@ export function EditItem() {
         </ScrollView>
       </View>
 
-      {/* Price & Stock Inputs */}
-      <View style={{ gap: 10 * u, marginTop: 16 * u }}>
-        <PlaceholderInput
-          value={price}
-          placeholder="Product Price"
-          onChangeText={setPrice}
-          numeric
-        />
+      {/* Price, Discount & Stock Inputs */}
+      <View style={{ gap: 14 * u, marginTop: 16 * u }}>
+        <View>
+          <FieldLabel label="Price" />
+          <PlaceholderInput
+            value={price}
+            placeholder="Product Price"
+            onChangeText={setPrice}
+            numeric
+          />
+        </View>
 
-        <PlaceholderInput
-          value={stock}
-          placeholder="Product Stock"
-          onChangeText={setStock}
-          numeric
-        />
+        <View>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: 6 * u,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: F.bold,
+                fontSize: 13 * u,
+                color: COLORS.navy,
+              }}
+            >
+              Discount
+            </Text>
+            {hasValidDiscount ? (
+              <Text
+                style={{
+                  fontFamily: F.semi,
+                  fontSize: 10.5 * u,
+                  color: COLORS.pink,
+                }}
+              >
+                {discountPercent}% OFF (Saves{" "}
+                {peso(basePriceNum - parsedDiscountNum)})
+              </Text>
+            ) : null}
+          </View>
+          <PlaceholderInput
+            value={discountPrice}
+            placeholder="Discount Price"
+            onChangeText={setDiscountPrice}
+            numeric
+          />
+          {discountInvalid ? (
+            <Text
+              style={{
+                fontFamily: F.reg,
+                fontSize: 10.5 * u,
+                color: COLORS.pink,
+                marginTop: 4 * u,
+              }}
+            >
+              Discount price must be less than the regular price.
+            </Text>
+          ) : null}
+        </View>
+
+        <View>
+          <FieldLabel label="Stock" />
+          <PlaceholderInput
+            value={stock}
+            placeholder="Product Stock"
+            onChangeText={setStock}
+            numeric
+          />
+        </View>
       </View>
 
       <View
@@ -561,18 +803,16 @@ export function CategoryForm() {
   const count = existing ? itemCount(products, existing) : 0;
   const ready = name.trim().length > 0;
 
-  const onSave = () => {
-    const error = saveCategory(existing ? existing.id : null, name, icon);
+  const onSave = async () => {
+    const error = await saveCategory(existing ? existing.id : null, name, icon);
     if (error) {
       setMessage(error);
-      return;
     }
-    goBack();
   };
 
   const onDelete = () => {
     if (!existing) return;
-    deleteCategory(existing.id);
+    void deleteCategory(existing.id);
     goBack();
   };
 
@@ -662,6 +902,9 @@ export function CategoryForm() {
                 setName(t);
                 setMessage("");
               }}
+              autoComplete="off"
+              textContentType="none"
+              importantForAutofill="no"
               autoCorrect={false}
               selectionColor="#E8708C"
               style={{

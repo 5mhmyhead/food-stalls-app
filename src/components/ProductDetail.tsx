@@ -43,7 +43,7 @@ export default function ProductDetail() {
         { size: 55, top: 30, left: 215 },
       ]}
       left={<IconBtn name="arrow-back" onPress={closeProduct} />}
-      right={<IconBtn name="menu" />}
+      right={null}
     >
       <Thumb
         width="100%"
