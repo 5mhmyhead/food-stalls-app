@@ -151,7 +151,7 @@ export async function deleteAccount(): Promise<string | null> {
     return error.message;
   }
 
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
   set({
     ...state,
     screen: null,

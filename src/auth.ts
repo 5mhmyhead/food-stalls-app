@@ -8,7 +8,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 type AuthState = {
   loggedIn: boolean;
@@ -237,6 +237,50 @@ export async function refreshCurrentProfile() {
   );
 }
 
+let revocationChannel: ReturnType<typeof supabase.channel> | null = null;
+let watchedUserId: string | null = null;
+
+async function stopWatchingRevocations() {
+  if (revocationChannel) await supabase.removeChannel(revocationChannel);
+  revocationChannel = null;
+  watchedUserId = null;
+}
+
+async function watchRevocations(userId: string) {
+  if (revocationChannel && watchedUserId === userId) return; // already watching
+  await stopWatchingRevocations();
+  watchedUserId = userId;
+
+  revocationChannel = supabase
+    .channel(`revocations:${userId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "session_revocations",
+        filter: `user_id=eq.${userId}`,
+      },
+      async (payload) => {
+        const { data } = await supabase.auth.getClaims();
+        const mine = data?.claims?.session_id;
+        console.log(
+          "[auth] revocation received. keep:",
+          payload.new.keep_session_id,
+          "mine:",
+          mine,
+        );
+
+        if (payload.new.keep_session_id !== mine) {
+          await supabase.auth.signOut({ scope: "local" });
+          resetSettings();
+          setState({ loggedIn: false, initialized: true, userId: null });
+        }
+      },
+    )
+    .subscribe((status) => console.log("[auth] revocation channel:", status));
+}
+
 export async function initAuth() {
   const {
     data: { session: currentSession },
@@ -266,7 +310,28 @@ export async function initAuth() {
     });
   }
 
+  // when the app returns to the foreground, ask the server if the session still exists
+  AppState.addEventListener("change", async (next) => {
+    console.log("[auth] app state:", next, "loggedIn:", state.loggedIn);
+    if (next !== "active" || !state.loggedIn) return;
+
+    const { error } = await supabase.auth.refreshSession();
+    console.log("[auth] foreground check:", error?.status, error?.code);
+
+    // only a rejected session counts, so being offline doesn't log anyone out
+    if (
+      error &&
+      (error.code === "refresh_token_not_found" ||
+        error.code === "session_not_found")
+    ) {
+      await supabase.auth.signOut({ scope: "local" });
+      resetSettings();
+      setState({ loggedIn: false, initialized: true, userId: null });
+    }
+  });
+
   supabase.auth.onAuthStateChange(async (event, nextSession) => {
+    console.log("[auth] event:", event, "session:", !!nextSession);
     if (event === "PASSWORD_RECOVERY" || inPasswordRecovery) {
       inPasswordRecovery = true;
       setState({
@@ -278,6 +343,7 @@ export async function initAuth() {
     }
 
     if (nextSession?.user) {
+      watchRevocations(nextSession.user.id);
       await hydrateProfile(
         nextSession.user.id,
         nextSession.user.email,
@@ -289,6 +355,7 @@ export async function initAuth() {
         userId: nextSession.user.id,
       });
     } else {
+      stopWatchingRevocations();
       resetSettings();
       setState({
         loggedIn: false,
