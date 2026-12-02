@@ -6,9 +6,8 @@ import {
   useSettings,
 } from "@/settingsStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
 import { useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 
 type AuthState = {
   loggedIn: boolean;
@@ -39,27 +38,9 @@ export function setPasswordRecoveryMode(active: boolean) {
 }
 
 function getApiBaseUrl(): string {
-  if (Platform.OS === "web") return "";
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (apiUrl) return apiUrl.replace(/\/$/, "");
-
-  const hostUri = Constants.expoConfig?.hostUri;
-  if (hostUri) {
-    if (hostUri.includes("exp.direct")) {
-      return `https://${hostUri.split("/")[0]}`;
-    }
-    const host = hostUri.split(":")[0];
-    if (
-      Platform.OS === "android" &&
-      (host === "127.0.0.1" || host === "localhost")
-    ) {
-      return "http://10.0.2.2:8081";
-    }
-    return `http://${host}:8081`;
-  }
-  return Platform.OS === "android"
-    ? "http://10.0.2.2:8081"
-    : "http://localhost:8081";
+  const apiUrl =
+    process.env.EXPO_PUBLIC_API_URL || "https://kawaii-mail-server.vercel.app";
+  return apiUrl.replace(/\/$/, "");
 }
 
 function sanitizeInput(raw: string): string {

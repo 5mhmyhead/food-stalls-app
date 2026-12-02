@@ -5,7 +5,6 @@ import { TintedIcon } from "@/components/AuthKit";
 import { showNotice } from "@/manageStore";
 
 import { Ionicons } from "@expo/vector-icons";
-import Constants from "expo-constants";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -34,27 +33,9 @@ const COLORS = {
 type Go = (page: string, message?: string, params?: { email?: string }) => void;
 
 function getApiBaseUrl(): string {
-  if (Platform.OS === "web") return "";
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (apiUrl) return apiUrl.replace(/\/$/, "");
-
-  const hostUri = Constants.expoConfig?.hostUri;
-  if (hostUri) {
-    if (hostUri.includes("exp.direct")) {
-      return `https://${hostUri.split("/")[0]}`;
-    }
-    const host = hostUri.split(":")[0];
-    if (
-      Platform.OS === "android" &&
-      (host === "127.0.0.1" || host === "localhost")
-    ) {
-      return "http://10.0.2.2:8081";
-    }
-    return `http://${host}:8081`;
-  }
-  return Platform.OS === "android"
-    ? "http://10.0.2.2:8081"
-    : "http://localhost:8081";
+  const apiUrl =
+    process.env.EXPO_PUBLIC_API_URL || "https://kawaii-mail-server.vercel.app";
+  return apiUrl.replace(/\/$/, "");
 }
 
 export default function verify({
