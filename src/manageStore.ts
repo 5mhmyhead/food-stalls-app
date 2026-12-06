@@ -174,11 +174,6 @@ export async function addOrder(input: {
   set({
     ...state,
     orders: [order, ...state.orders],
-    notice: {
-      text: `Order #${input.id}\nPlaced!`,
-      id: Date.now(),
-      scope: "app",
-    },
   });
 
   const dbItems = input.items

@@ -22,6 +22,16 @@ let state: AuthState = {
 };
 
 let inPasswordRecovery = false;
+let signingUp = false;
+let revokedFromAllDevicesSignOut = false;
+
+const SIGNED_OFF_ALL_TEXT = "Signed off on all\ndevices!!";
+
+export function consumeRevokedAllDevicesSignOut(): boolean {
+  const value = revokedFromAllDevicesSignOut;
+  revokedFromAllDevicesSignOut = false;
+  return value;
+}
 
 const USERNAME_CACHE_KEY = "kawaiicount:username_email_map:v1";
 
@@ -223,21 +233,60 @@ export async function refreshCurrentProfile() {
 
 let revocationChannel: ReturnType<typeof supabase.channel> | null = null;
 let watchedUserId: string | null = null;
+let watchPromise: Promise<void> | null = null;
 
 async function stopWatchingRevocations() {
-  if (revocationChannel) await supabase.removeChannel(revocationChannel);
+  const existing = revocationChannel;
   revocationChannel = null;
   watchedUserId = null;
+  if (existing) {
+    try {
+      await supabase.removeChannel(existing);
+    } catch {}
+  }
+}
+
+async function handleRevokedSessionSignOut() {
+  revokedFromAllDevicesSignOut = true;
+  await stopWatchingRevocations();
+  await supabase.auth.signOut({ scope: "local" });
+  resetSettings();
+  setState({ loggedIn: false, initialized: true, userId: null });
+  showNotice(SIGNED_OFF_ALL_TEXT, "auth");
+}
+
+function isRevokedSessionError(
+  err: { code?: string; message?: string; status?: number } | null,
+): boolean {
+  if (!err) return false;
+  if (
+    err.code === "refresh_token_not_found" ||
+    err.code === "session_not_found" ||
+    err.code === "invalid_grant"
+  ) {
+    return true;
+  }
+  const msg = (err.message || "").toLowerCase();
+  return (
+    msg.includes("refresh token not found") ||
+    msg.includes("session not found") ||
+    msg.includes("invalid refresh token") ||
+    msg.includes("session_not_found") ||
+    msg.includes("refresh_token_not_found")
+  );
 }
 
 async function watchRevocations(userId: string) {
-  if (revocationChannel && watchedUserId === userId) return; // already watching
-  await stopWatchingRevocations();
-  watchedUserId = userId;
+  if (revocationChannel && watchedUserId === userId) return;
+  if (watchPromise) {
+    await watchPromise;
+    if (revocationChannel && watchedUserId === userId) return;
+  }
 
-  revocationChannel = supabase
-    .channel(`revocations:${userId}`)
-    .on(
+  watchPromise = (async () => {
+    await stopWatchingRevocations();
+
+    const channel = supabase.channel(`revocations:${userId}:${Date.now()}`).on(
       "postgres_changes",
       {
         event: "INSERT",
@@ -256,13 +305,24 @@ async function watchRevocations(userId: string) {
         );
 
         if (payload.new.keep_session_id !== mine) {
-          await supabase.auth.signOut({ scope: "local" });
-          resetSettings();
-          setState({ loggedIn: false, initialized: true, userId: null });
+          await handleRevokedSessionSignOut();
         }
       },
-    )
-    .subscribe((status) => console.log("[auth] revocation channel:", status));
+    );
+
+    revocationChannel = channel;
+    watchedUserId = userId;
+
+    channel.subscribe((status) =>
+      console.log("[auth] revocation channel:", status),
+    );
+  })();
+
+  try {
+    await watchPromise;
+  } finally {
+    watchPromise = null;
+  }
 }
 
 export async function initAuth() {
@@ -275,7 +335,8 @@ export async function initAuth() {
     await supabase.auth.signOut({ scope: "local" });
   }
 
-  if (currentSession?.user && !inPasswordRecovery) {
+  if (currentSession?.user && !inPasswordRecovery && !signingUp) {
+    await watchRevocations(currentSession.user.id);
     await hydrateProfile(
       currentSession.user.id,
       currentSession.user.email,
@@ -299,18 +360,20 @@ export async function initAuth() {
     console.log("[auth] app state:", next, "loggedIn:", state.loggedIn);
     if (next !== "active" || !state.loggedIn) return;
 
-    const { error } = await supabase.auth.refreshSession();
-    console.log("[auth] foreground check:", error?.status, error?.code);
+    await watchRevocations(
+      state.userId || (await supabase.auth.getUser()).data.user?.id || "",
+    );
+    const { data, error } = await supabase.auth.refreshSession();
+    console.log(
+      "[auth] foreground check:",
+      error?.status,
+      error?.code,
+      error?.message,
+    );
 
     // only a rejected session counts, so being offline doesn't log anyone out
-    if (
-      error &&
-      (error.code === "refresh_token_not_found" ||
-        error.code === "session_not_found")
-    ) {
-      await supabase.auth.signOut({ scope: "local" });
-      resetSettings();
-      setState({ loggedIn: false, initialized: true, userId: null });
+    if (isRevokedSessionError(error) || (!error && !data?.session)) {
+      await handleRevokedSessionSignOut();
     }
   });
 
@@ -326,8 +389,13 @@ export async function initAuth() {
       return;
     }
 
+    if (signingUp) {
+      return;
+    }
+
     if (nextSession?.user) {
-      watchRevocations(nextSession.user.id);
+      revokedFromAllDevicesSignOut = false;
+      await watchRevocations(nextSession.user.id);
       await hydrateProfile(
         nextSession.user.id,
         nextSession.user.email,
@@ -339,7 +407,7 @@ export async function initAuth() {
         userId: nextSession.user.id,
       });
     } else {
-      stopWatchingRevocations();
+      await stopWatchingRevocations();
       resetSettings();
       setState({
         loggedIn: false,
@@ -356,6 +424,7 @@ export const session = {
     password: string,
   ): Promise<string | null> {
     inPasswordRecovery = false;
+    revokedFromAllDevicesSignOut = false;
     const cleanId = sanitizeInput(identifier);
     if (!cleanId) return "Please enter your username or email.";
     if (!password) return "Please enter your password.";
@@ -436,42 +505,48 @@ export const session = {
       return "That username is already taken.";
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password: params.password,
-      options: {
-        data: {
-          username: cleanUser,
-        },
-      },
-    });
-
-    if (error) {
-      return error.message;
-    }
-
-    await saveUsernameToCache(cleanUser, cleanEmail);
-
-    if (data.user) {
-      await supabase.from("profiles").upsert({
-        id: data.user.id,
-        username: cleanUser,
+    signingUp = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
-        account_type: "WORKER",
+        password: params.password,
+        options: {
+          data: {
+            username: cleanUser,
+          },
+        },
       });
-    }
 
-    if (data.user && data.session) {
-      await supabase.auth.signOut({ scope: "local" });
-      resetSettings();
+      if (error) {
+        return error.message;
+      }
+
+      await saveUsernameToCache(cleanUser, cleanEmail);
+
+      if (data.user) {
+        await supabase.from("profiles").upsert({
+          id: data.user.id,
+          username: cleanUser,
+          email: cleanEmail,
+          account_type: "WORKER",
+        });
+      }
+
+      if (data.user && data.session) {
+        await supabase.auth.signOut({ scope: "local" });
+        resetSettings();
+      }
+
       setState({
         loggedIn: false,
         initialized: true,
         userId: null,
       });
-    }
 
-    return null;
+      return null;
+    } finally {
+      signingUp = false;
+    }
   },
 
   async recoverAccount(params: {
@@ -501,7 +576,14 @@ export const session = {
         }),
       });
 
-      const body = await res.json();
+      const rawText = await res.text();
+      let body: any = null;
+      try {
+        body = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        return `Server error (${res.status}): ${rawText.slice(0, 80)}`;
+      }
+
       if (!res.ok) {
         return body?.error || "Failed to reset password.";
       }
@@ -523,6 +605,7 @@ export const session = {
 
   async signOut() {
     inPasswordRecovery = false;
+    revokedFromAllDevicesSignOut = false;
     await supabase.auth.signOut({ scope: "local" });
     resetSettings();
     setState({

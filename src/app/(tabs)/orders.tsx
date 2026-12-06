@@ -1,16 +1,6 @@
 import { hydrateCatalog, itemCount, useCatalog } from "@/catalogStore";
 import { CategoryCard } from "@/components/CategoryIcon";
-import {
-  COLORS,
-  Card,
-  F,
-  FW,
-  Heading,
-  LabelBtn,
-  Page,
-  Thumb,
-  u,
-} from "@/components/Ui";
+import { COLORS, Card, F, FW, LabelBtn, Page, Thumb, u } from "@/components/Ui";
 import { peso } from "@/data/products";
 import { openManage } from "@/manageStore";
 import { changeQty, selectProduct, useOrderState } from "@/orderStore";
@@ -27,10 +17,10 @@ import {
 } from "react-native";
 
 const stepBtn = {
-  height: 26 * u,
-  width: 48 * u,
+  height: 28 * u,
+  width: 46 * u,
   borderRadius: 11 * u,
-  backgroundColor: COLORS.pink,
+  backgroundColor: "#E86A8A",
   alignItems: "center" as const,
   justifyContent: "center" as const,
 };
@@ -120,10 +110,11 @@ export default function Orders() {
 
   return (
     <Page
-      headerHeight={145}
+      headerHeight={136}
       bubbles={[
-        { size: 140, top: -70, left: 110 },
-        { size: 50, top: 70, left: 20 },
+        { size: 112, top: 8, left: 68 },
+        { size: 185, top: -74, left: 176 },
+        { size: 48, top: 82, left: 170 },
       ]}
       left={
         <LabelBtn
@@ -134,19 +125,46 @@ export default function Orders() {
       }
       right={null}
     >
+      {/* Manage Orders Button */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => openManage()}
+        style={{
+          backgroundColor: "#E86A8A",
+          borderRadius: 999,
+          height: 36 * u,
+          alignItems: "center",
+          justifyContent: "center",
+          marginTop: 4 * u,
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: F.bold,
+            fontSize: 12.5 * u,
+            color: "#FFFFFF",
+            includeFontPadding: false,
+          }}
+        >
+          Manage Orders
+        </Text>
+      </TouchableOpacity>
+
+      {/* Search Bar */}
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
-          height: 42 * u,
-          backgroundColor: "#E8DBD9",
-          borderWidth: 1,
+          height: 40 * u,
+          backgroundColor: "#EFE5E3",
+          borderWidth: 1.2,
           borderColor: "#E8708C",
-          borderRadius: 11 * u,
+          borderRadius: 12 * u,
           paddingHorizontal: 12 * u,
+          marginTop: 12 * u,
         }}
       >
-        <Ionicons name="search-outline" size={20 * u} color="#E8708C" />
+        <Ionicons name="search-outline" size={18 * u} color="#E8708C" />
         <View
           style={{
             width: 1,
@@ -157,7 +175,7 @@ export default function Orders() {
         />
         <TextInput
           placeholder="search for a meal..."
-          placeholderTextColor="#243759"
+          placeholderTextColor="#7A7F8E"
           value={query}
           onChangeText={setQuery}
           autoComplete="off"
@@ -176,7 +194,7 @@ export default function Orders() {
             Platform.OS === "web" &&
               ({
                 outlineStyle: "none",
-                WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                WebkitBoxShadow: "0 0 0 1000px #EFE5E3 inset",
                 WebkitTextFillColor: "#243759",
               } as any),
           ]}
@@ -188,29 +206,7 @@ export default function Orders() {
         )}
       </View>
 
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => openManage()}
-        style={{
-          backgroundColor: COLORS.pink,
-          borderRadius: 999,
-          height: 34 * u,
-          alignItems: "center",
-          justifyContent: "center",
-          marginTop: 12 * u,
-        }}
-      >
-        <Text
-          style={{
-            fontFamily: F.semi,
-            fontSize: 12 * u,
-            color: "#FFFFFF",
-          }}
-        >
-          Manage Orders
-        </Text>
-      </TouchableOpacity>
-
+      {/* Active Order Summary Card */}
       {orderedProducts.length > 0 ? (
         <TouchableOpacity
           activeOpacity={0.85}
@@ -221,7 +217,8 @@ export default function Orders() {
             style={{
               padding: 12 * u,
               borderRadius: 18 * u,
-              borderWidth: 1,
+              backgroundColor: "#EDE2DF",
+              borderWidth: 1.5,
               borderColor: "#E8708C",
             }}
           >
@@ -247,7 +244,7 @@ export default function Orders() {
                 style={{
                   fontFamily: F.semi,
                   fontSize: 11 * u,
-                  color: COLORS.pink,
+                  color: "#E86A8A",
                 }}
               >
                 Tap to Payout
@@ -281,11 +278,12 @@ export default function Orders() {
         </TouchableOpacity>
       ) : null}
 
+      {/* Horizontal Category Cards */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ marginTop: 16 * u, marginHorizontal: -22 * u }}
-        contentContainerStyle={{ paddingHorizontal: 22 * u, gap: 12 * u }}
+        style={{ marginTop: 14 * u, marginHorizontal: -22 * u }}
+        contentContainerStyle={{ paddingHorizontal: 22 * u, gap: 11 * u }}
       >
         {categories.map((c) => {
           const isAll = c.id === "all";
@@ -336,24 +334,32 @@ export default function Orders() {
         </View>
       )}
 
+      {/* 2-Column Product Grid */}
       <View
         style={{
           flexDirection: "row",
           flexWrap: "wrap",
           gap: 12 * u,
-          marginTop: 16 * u,
-          paddingBottom: 24 * u,
+          marginTop: 14 * u,
+          paddingBottom: 90 * u,
         }}
       >
         {shown.map((p) => {
           const soldOut = !p.available || p.stock <= 0;
           const n = soldOut ? 0 : (qty[p.id] ?? 0);
+          const isSelected = !soldOut && n > 0;
 
           return (
             <Card
               key={p.id}
-              selected={!soldOut && n > 0}
-              style={{ width: cardWidth, padding: 8 * u }}
+              style={{
+                width: cardWidth,
+                padding: 9 * u,
+                borderRadius: 18 * u,
+                backgroundColor: "#EDE2DF",
+                borderWidth: isSelected ? 1.5 : 0,
+                borderColor: isSelected ? "#E8708C" : "transparent",
+              }}
             >
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -368,12 +374,25 @@ export default function Orders() {
                   />
                 </View>
                 <View style={{ paddingHorizontal: 4 * u, paddingTop: 8 * u }}>
-                  <Heading size={18}>{p.name}</Heading>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: F.title,
+                      fontSize: 18.5 * u,
+                      lineHeight: 22 * u,
+                      color: COLORS.navy,
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {p.name}
+                  </Text>
                   <Text
                     style={{
                       fontFamily: F.reg,
-                      fontSize: 9.5 * u,
-                      color: COLORS.navy,
+                      fontSize: 10 * u,
+                      color: "#7C8190",
+                      marginTop: 2 * u,
+                      includeFontPadding: false,
                     }}
                   >
                     {p.category}
@@ -383,13 +402,15 @@ export default function Orders() {
                       flexDirection: "row",
                       alignItems: "baseline",
                       gap: 6 * u,
+                      marginTop: 4 * u,
                     }}
                   >
                     <Text
                       style={{
                         fontFamily: F.bold,
-                        fontSize: 19 * u,
+                        fontSize: 18.5 * u,
                         color: COLORS.navy,
+                        includeFontPadding: false,
                       }}
                     >
                       {peso(p.price)}
@@ -397,12 +418,13 @@ export default function Orders() {
                     {p.old ? (
                       <Text
                         style={{
-                          fontFamily: F.reg,
+                          fontFamily: F.semi,
                           fontSize: 10 * u,
                           color: soldOut
                             ? "rgba(232, 112, 140, 0.55)"
-                            : COLORS.pink,
+                            : "#F396B0",
                           textDecorationLine: "line-through",
+                          includeFontPadding: false,
                         }}
                       >
                         {peso(p.old)}
@@ -415,7 +437,7 @@ export default function Orders() {
               {soldOut ? (
                 <View
                   style={{
-                    height: 32 * u,
+                    height: 34 * u,
                     backgroundColor: "#F5ECEA",
                     borderRadius: 11 * u,
                     alignItems: "center",
@@ -427,8 +449,9 @@ export default function Orders() {
                   <Text
                     style={{
                       fontFamily: F.bold,
-                      fontSize: 16 * u,
+                      fontSize: 15 * u,
                       color: "#5D6370",
+                      includeFontPadding: false,
                     }}
                   >
                     Sold out
@@ -460,10 +483,11 @@ export default function Orders() {
                   <Text
                     style={{
                       flex: 1,
-                      fontFamily: F.semi,
+                      fontFamily: F.bold,
                       fontSize: 13 * u,
                       color: COLORS.navy,
                       textAlign: "center",
+                      includeFontPadding: false,
                     }}
                   >
                     {n}

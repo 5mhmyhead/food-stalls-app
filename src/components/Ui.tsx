@@ -25,6 +25,7 @@ import {
   TextInput,
   View,
   type ImageSourcePropType,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 
@@ -129,20 +130,31 @@ export const TintedIcon = memo(function TintedIcon({
 export function Heading({
   size = 24,
   center,
+  style,
   children,
 }: {
   size?: number;
   center?: boolean;
+  style?: TextStyle;
   children: ReactNode;
 }) {
   return (
     <Text
-      style={{
-        fontFamily: F.title,
-        fontSize: size * u,
-        color: COLORS.navy,
-        textAlign: center ? "center" : "left",
-      }}
+      style={[
+        {
+          fontFamily: F.title,
+          fontSize: size * u,
+          lineHeight: size * 1.35 * u,
+          marginLeft: 2 * u,
+          paddingLeft: 8 * u,
+          paddingRight: 10 * u,
+          paddingVertical: 4 * u,
+          includeFontPadding: true,
+          color: COLORS.navy,
+          textAlign: center ? "center" : "left",
+        },
+        style,
+      ]}
     >
       {children}
     </Text>
@@ -185,27 +197,35 @@ export function IconBtn({
   const leave = useContext(LeaveContext);
   const isBack = name === "arrow-back";
 
-  const handlePress =
-    isBack && leave && onPress ? () => leave(onPress) : onPress;
+  const handlePress = useCallback(() => {
+    if (!onPress) return;
+    if (isBack && leave) {
+      leave(onPress);
+    } else {
+      onPress();
+    }
+  }, [isBack, leave, onPress]);
 
   return (
     <Pressable
       onPress={handlePress}
       disabled={!onPress}
-      hitSlop={12}
-      pressRetentionOffset={20}
+      hitSlop={14}
+      pressRetentionOffset={24}
       unstable_pressDelay={0}
       style={({ pressed }) => ({
-        width: 38 * u,
-        height: 38 * u,
+        width: Math.max(40 * u, 38),
+        height: Math.max(40 * u, 38),
         borderRadius: 11 * u,
         backgroundColor: COLORS.bg,
         alignItems: "center",
         justifyContent: "center",
-        opacity: pressed ? 0.78 : 1,
+        opacity: pressed ? 0.75 : 1,
+        zIndex: 20,
+        elevation: 20,
       })}
     >
-      <Ionicons name={name} size={19 * u} color={COLORS.navy} />
+      <Ionicons name={name} size={20 * u} color={COLORS.navy} />
     </Pressable>
   );
 }
@@ -338,20 +358,22 @@ export function SearchBar({
         textContentType="none"
         importantForAutofill="no"
         autoCorrect={false}
-        style={{
-          flex: 1,
-          fontFamily: F.reg,
-          fontSize: 13 * u,
-          color: "#243759",
-          paddingVertical: 0,
-          ...(Platform.OS === "web"
-            ? ({
-                outlineStyle: "none",
-                WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
-                WebkitTextFillColor: "#243759",
-              } as any)
-            : {}),
-        }}
+        style={
+          {
+            flex: 1,
+            fontFamily: F.reg,
+            fontSize: 13 * u,
+            color: "#243759",
+            paddingVertical: 0,
+            ...(Platform.OS === "web"
+              ? {
+                  outlineStyle: "none",
+                  WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                  WebkitTextFillColor: "#243759",
+                }
+              : {}),
+          } as TextStyle
+        }
       />
       {value.length > 0 && (
         <Pressable
@@ -417,13 +439,15 @@ export function Page({
   const leaving = useRef(false);
 
   useEffect(() => {
+    leaving.current = false;
+    slideX.setValue(0);
     Animated.timing(slideY, {
       toValue: 0,
       duration: ENTER_MS,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: NATIVE,
     }).start();
-  }, [slideY]);
+  }, [slideX, slideY]);
 
   const leave = useCallback<Leave>(
     (done) => {
@@ -434,7 +458,11 @@ export function Page({
         duration: LEAVE_MS,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: NATIVE,
-      }).start(() => done());
+      }).start(() => {
+        leaving.current = false;
+        slideX.setValue(0);
+        done();
+      });
     },
     [slideX],
   );
@@ -476,6 +504,7 @@ export function Page({
               {bubbles.map((b, i) => (
                 <LinearGradient
                   key={i}
+                  pointerEvents="none"
                   colors={["rgba(255,255,255,0.34)", "rgba(255,255,255,0.0)"]}
                   start={{ x: 0.25, y: 0 }}
                   end={{ x: 0.75, y: 1 }}
@@ -499,6 +528,8 @@ export function Page({
                     justifyContent: "space-between",
                     paddingHorizontal: 22 * u,
                     paddingTop: 46 * u,
+                    zIndex: 10,
+                    elevation: 10,
                   }}
                 >
                   <View

@@ -26,7 +26,7 @@ import {
 import { Product, peso } from "@/data/products";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Image,
@@ -39,6 +39,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
+type CatalogCategory = ReturnType<typeof useCatalog>["categories"][number];
 
 const bubbles = [
   { size: 130, top: -65, left: 100 },
@@ -195,7 +197,6 @@ function SwipeableProductRow({
         backgroundColor: COLORS.pink,
       }}
     >
-      {/* Right Delete Tab Revealed Behind Card */}
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => {
@@ -215,7 +216,6 @@ function SwipeableProductRow({
         <Ionicons name="trash-outline" size={20 * u} color="#FFFFFF" />
       </TouchableOpacity>
 
-      {/* Foreground Card (slides left, keeping rounded right edge over the pink background) */}
       <Animated.View
         {...panResponder.panHandlers}
         style={{ transform: [{ translateX }] }}
@@ -242,7 +242,6 @@ function SwipeableProductRow({
             />
 
             <View style={{ flex: 1, alignItems: "flex-end" }}>
-              {/* 1. Product Name */}
               <Text
                 numberOfLines={1}
                 style={{
@@ -255,7 +254,6 @@ function SwipeableProductRow({
                 {p.name}
               </Text>
 
-              {/* 2. Category */}
               <Text
                 numberOfLines={1}
                 style={{
@@ -269,7 +267,6 @@ function SwipeableProductRow({
                 {p.category}
               </Text>
 
-              {/* 3. Price and Discount */}
               <View
                 style={{
                   flexDirection: "row",
@@ -303,7 +300,6 @@ function SwipeableProductRow({
                 ) : null}
               </View>
 
-              {/* Edit Button */}
               <View style={{ width: 145 * u, marginTop: 10 * u }}>
                 <PillButton
                   title="Edit Product"
@@ -321,6 +317,269 @@ function SwipeableProductRow({
         </Card>
       </Animated.View>
     </View>
+  );
+}
+
+function SwipeableCategoryRow({
+  category: c,
+  count,
+  canDelete,
+  onPress,
+  onDelete,
+  onBlockedSwipe,
+}: {
+  category: CatalogCategory;
+  count: number;
+  canDelete: boolean;
+  onPress?: () => void;
+  onDelete: () => void;
+  onBlockedSwipe: () => void;
+}) {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const isOpen = useRef(false);
+  const triggeredBlocked = useRef(false);
+  const [active, setActive] = useState(false);
+
+  const snapTo = (target: number) => {
+    const open = target < 0;
+    isOpen.current = open;
+    setActive(open);
+    Animated.spring(translateX, {
+      toValue: target,
+      useNativeDriver: true,
+      friction: 8,
+      tension: 80,
+    }).start();
+  };
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) =>
+        Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+      onPanResponderGrant: () => {
+        triggeredBlocked.current = false;
+        if (canDelete) setActive(true);
+      },
+      onPanResponderMove: (_, g) => {
+        if (canDelete) {
+          const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+          const next = Math.min(
+            0,
+            Math.max(-(DELETE_REVEAL_WIDTH + 12 * u), base + g.dx),
+          );
+          translateX.setValue(next);
+          return;
+        }
+        const resisted = Math.min(0, Math.max(-18 * u, g.dx * 0.35));
+        translateX.setValue(resisted);
+        if (!triggeredBlocked.current && g.dx < -14 * u) {
+          triggeredBlocked.current = true;
+          onBlockedSwipe();
+        }
+      },
+      onPanResponderRelease: (_, g) => {
+        if (canDelete) {
+          const base = isOpen.current ? -DELETE_REVEAL_WIDTH : 0;
+          const current = base + g.dx;
+          if (current < -DELETE_REVEAL_WIDTH * 0.45) {
+            snapTo(-DELETE_REVEAL_WIDTH);
+          } else {
+            snapTo(0);
+          }
+          return;
+        }
+        if (!triggeredBlocked.current && g.dx < -10 * u) {
+          onBlockedSwipe();
+        }
+        snapTo(0);
+      },
+      onPanResponderTerminate: () => {
+        snapTo(canDelete && isOpen.current ? -DELETE_REVEAL_WIDTH : 0);
+      },
+    }),
+  ).current;
+
+  const cardContent = (
+    <Card
+      selected={active}
+      style={{
+        padding: 12 * u,
+        borderRadius: 18 * u,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12 * u,
+        }}
+      >
+        <View
+          style={{
+            width: 46 * u,
+            height: 46 * u,
+            borderRadius: 23 * u,
+            backgroundColor: c.color,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <CategoryIcon name={c.icon} size={26 * u} color={COLORS.navy} />
+        </View>
+        <View>
+          <Text
+            style={{
+              fontFamily: F.semi,
+              fontSize: 13 * u,
+              color: COLORS.navy,
+            }}
+          >
+            {c.name}
+          </Text>
+          <Text
+            style={{
+              fontFamily: F.reg,
+              fontSize: 9 * u,
+              color: COLORS.navy,
+            }}
+          >
+            {`${count} ${count === 1 ? "item" : "items"}`}
+          </Text>
+        </View>
+      </View>
+    </Card>
+  );
+
+  if (!canDelete) {
+    return (
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ transform: [{ translateX }] }}
+      >
+        {onPress ? (
+          <TouchableOpacity activeOpacity={0.85} onPress={onPress}>
+            {cardContent}
+          </TouchableOpacity>
+        ) : (
+          cardContent
+        )}
+      </Animated.View>
+    );
+  }
+
+  return (
+    <View
+      style={{
+        position: "relative",
+        borderRadius: 18 * u,
+        overflow: "hidden",
+        backgroundColor: COLORS.pink,
+      }}
+    >
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          snapTo(0);
+          onDelete();
+        }}
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          right: 0,
+          width: DELETE_REVEAL_WIDTH,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="trash-outline" size={20 * u} color="#FFFFFF" />
+      </TouchableOpacity>
+
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ transform: [{ translateX }] }}
+      >
+        {onPress ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              if (isOpen.current) {
+                snapTo(0);
+                return;
+              }
+              onPress();
+            }}
+          >
+            {cardContent}
+          </TouchableOpacity>
+        ) : (
+          cardContent
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+function BlockedCategoryNotice({
+  text,
+  shakeKey,
+}: {
+  text: string;
+  shakeKey: number;
+}) {
+  const shakeX = useRef(new Animated.Value(0)).current;
+  const [pinkActive, setPinkActive] = useState(false);
+
+  useEffect(() => {
+    if (shakeKey === 0) return;
+    setPinkActive(true);
+    shakeX.setValue(0);
+    const anim = Animated.sequence([
+      Animated.timing(shakeX, {
+        toValue: -7 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeX, {
+        toValue: 7 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeX, {
+        toValue: -5 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeX, {
+        toValue: 5 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(shakeX, {
+        toValue: 0,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start(({ finished }) => {
+      if (finished) setPinkActive(false);
+    });
+    return () => anim.stop();
+  }, [shakeKey, shakeX]);
+
+  return (
+    <Animated.Text
+      style={{
+        fontFamily: pinkActive ? F.semi : F.reg,
+        fontSize: 10.5 * u,
+        color: pinkActive ? COLORS.pink : COLORS.navy,
+        marginTop: 5 * u,
+        marginLeft: 6 * u,
+        transform: [{ translateX: shakeX }],
+      }}
+    >
+      {text}
+    </Animated.Text>
   );
 }
 
@@ -359,6 +618,26 @@ export function EditProducts() {
 
 export function EditCategories() {
   const { products, categories } = useCatalog();
+  const [blockedCategoryId, setBlockedCategoryId] = useState<string | null>(
+    null,
+  );
+  const [shakeCount, setShakeCount] = useState(0);
+  const blockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerBlockedNotice = (categoryId: string) => {
+    setBlockedCategoryId(categoryId);
+    setShakeCount((n) => n + 1);
+    if (blockedTimer.current) clearTimeout(blockedTimer.current);
+    blockedTimer.current = setTimeout(() => {
+      setBlockedCategoryId((prev) => (prev === categoryId ? null : prev));
+    }, 1200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (blockedTimer.current) clearTimeout(blockedTimer.current);
+    };
+  }, []);
 
   return (
     <Page
@@ -379,65 +658,31 @@ export function EditCategories() {
       <View style={{ gap: 12 * u, marginTop: 16 * u }}>
         {categories.map((c) => {
           const count = itemCount(products, c);
-          const row = (
-            <Card style={{ padding: 12 * u }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12 * u,
-                }}
-              >
-                <View
-                  style={{
-                    width: 46 * u,
-                    height: 46 * u,
-                    borderRadius: 23 * u,
-                    backgroundColor: c.color,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <CategoryIcon
-                    name={c.icon}
-                    size={26 * u}
-                    color={COLORS.navy}
-                  />
-                </View>
-                <View>
-                  <Text
-                    style={{
-                      fontFamily: F.semi,
-                      fontSize: 13 * u,
-                      color: COLORS.navy,
-                    }}
-                  >
-                    {c.name}
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: F.reg,
-                      fontSize: 9 * u,
-                      color: COLORS.navy,
-                    }}
-                  >
-                    {`${count} ${count === 1 ? "item" : "items"}`}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          );
-
-          if (c.id === "all") return <View key={c.id}>{row}</View>;
+          const isAll = c.id === "all";
+          const canDelete = !isAll && count === 0;
+          const showBlockedHint = blockedCategoryId === c.id;
 
           return (
-            <TouchableOpacity
-              key={c.id}
-              activeOpacity={0.85}
-              onPress={() => openScreen("category", c.id)}
-            >
-              {row}
-            </TouchableOpacity>
+            <View key={c.id}>
+              <SwipeableCategoryRow
+                category={c}
+                count={count}
+                canDelete={canDelete}
+                onPress={isAll ? undefined : () => openScreen("category", c.id)}
+                onDelete={() => void deleteCategory(c.id)}
+                onBlockedSwipe={() => triggerBlockedNotice(c.id)}
+              />
+              {showBlockedHint ? (
+                <BlockedCategoryNotice
+                  shakeKey={shakeCount}
+                  text={
+                    isAll
+                      ? "Default category cannot be deleted."
+                      : `This category has ${count} ${count === 1 ? "item" : "items"}. Remove them before deleting.`
+                  }
+                />
+              ) : null}
+            </View>
           );
         })}
       </View>
@@ -799,29 +1044,104 @@ export function CategoryForm() {
   const [icon, setIcon] = useState<string>(existing?.icon ?? ICONS[0]);
   const [showIcons, setShowIcons] = useState(false);
   const [message, setMessage] = useState("");
+  const [vibratingNotice, setVibratingNotice] = useState(false);
 
+  const slideY = useRef(new Animated.Value(80 * u)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const noticeShakeX = useRef(new Animated.Value(0)).current;
+  const closingRef = useRef(false);
+
+  const isAll = existing?.id === "all";
   const count = existing ? itemCount(products, existing) : 0;
   const ready = name.trim().length > 0;
+
+  useEffect(() => {
+    closingRef.current = false;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideY, {
+        toValue: 0,
+        useNativeDriver: true,
+        friction: 8,
+        tension: 90,
+      }),
+    ]).start();
+  }, [backdropOpacity, slideY]);
+
+  const animateClose = (afterClose?: () => void) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideY, {
+        toValue: 420 * u,
+        duration: 210,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      goBack();
+      afterClose?.();
+    });
+  };
+
+  const triggerNoticeVibration = () => {
+    setVibratingNotice(true);
+    noticeShakeX.setValue(0);
+    Animated.sequence([
+      Animated.timing(noticeShakeX, {
+        toValue: -7 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(noticeShakeX, {
+        toValue: 7 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(noticeShakeX, {
+        toValue: -5 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(noticeShakeX, {
+        toValue: 5 * u,
+        duration: 45,
+        useNativeDriver: true,
+      }),
+      Animated.timing(noticeShakeX, {
+        toValue: 0,
+        duration: 55,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setVibratingNotice(false);
+    });
+  };
 
   const onSave = async () => {
     const error = await saveCategory(existing ? existing.id : null, name, icon);
     if (error) {
       setMessage(error);
+    } else {
+      animateClose();
     }
   };
 
-  const onDelete = () => {
-    if (!existing) return;
-    void deleteCategory(existing.id);
-    goBack();
-  };
-
   return (
-    <View
+    <Animated.View
       style={[
         StyleSheet.absoluteFill,
         {
           backgroundColor: "rgba(0,0,0,0.45)",
+          opacity: backdropOpacity,
           alignItems: "center",
           justifyContent: "center",
         },
@@ -829,11 +1149,11 @@ export function CategoryForm() {
     >
       <TouchableOpacity
         activeOpacity={1}
-        onPress={goBack}
+        onPress={() => animateClose()}
         style={StyleSheet.absoluteFill}
       />
 
-      <View
+      <Animated.View
         style={{
           width: FW - 36 * u,
           backgroundColor: COLORS.card,
@@ -841,6 +1161,7 @@ export function CategoryForm() {
           borderWidth: 1,
           borderColor: COLORS.border,
           padding: 16 * u,
+          transform: [{ translateY: slideY }],
         }}
       >
         <Heading size={30}>
@@ -973,26 +1294,26 @@ export function CategoryForm() {
           </Text>
         ) : null}
 
-        {existing && count === 0 ? (
+        {existing && isAll ? (
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={onDelete}
+            onPress={triggerNoticeVibration}
             style={{ marginTop: 10 }}
           >
-            <Text
+            <Animated.Text
               style={{
-                fontFamily: F.semi,
-                fontSize: 11,
-                color: "#E8708C",
-                textDecorationLine: "underline",
+                fontFamily: vibratingNotice ? F.semi : F.reg,
+                fontSize: 10,
+                color: vibratingNotice ? COLORS.pink : "#243759",
+                transform: [{ translateX: noticeShakeX }],
               }}
             >
-              Delete Category
-            </Text>
+              Cannot delete All Meals—it is the main category for your menu.
+            </Animated.Text>
           </TouchableOpacity>
         ) : null}
 
-        {existing && count > 0 ? (
+        {existing && !isAll && count === 0 ? (
           <Text
             style={{
               fontFamily: F.reg,
@@ -1001,13 +1322,37 @@ export function CategoryForm() {
               marginTop: 10,
             }}
           >
-            This category has {count} items. Move or delete them to remove it.
+            This category has 0 items and can be deleted by swiping left on it
+            in Edit Categories.
           </Text>
+        ) : null}
+
+        {existing && !isAll && count > 0 ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={triggerNoticeVibration}
+            style={{ marginTop: 10 }}
+          >
+            <Animated.Text
+              style={{
+                fontFamily: vibratingNotice ? F.semi : F.reg,
+                fontSize: 10,
+                color: vibratingNotice ? COLORS.pink : "#243759",
+                transform: [{ translateX: noticeShakeX }],
+              }}
+            >
+              This category has {count} items. Move or delete them to remove it.
+            </Animated.Text>
+          </TouchableOpacity>
         ) : null}
 
         <View style={{ flexDirection: "row", gap: 12 * u, marginTop: 16 * u }}>
           <View style={{ flex: 1, flexDirection: "row" }}>
-            <PillButton title="Cancel" variant="navy" onPress={goBack} />
+            <PillButton
+              title="Cancel"
+              variant="navy"
+              onPress={() => animateClose()}
+            />
           </View>
           <View
             style={{ flex: 1, flexDirection: "row", opacity: ready ? 1 : 0.5 }}
@@ -1015,7 +1360,7 @@ export function CategoryForm() {
             <PillButton title="Save" onPress={onSave} />
           </View>
         </View>
-      </View>
-    </View>
+      </Animated.View>
+    </Animated.View>
   );
 }

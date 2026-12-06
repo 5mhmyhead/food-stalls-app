@@ -10,8 +10,8 @@ import { openManage } from "@/manageStore";
 import { useSettings } from "@/settingsStore";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useState, type ComponentType } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 
 const SafeMaskedView = MaskedView as unknown as ComponentType<any>;
@@ -24,8 +24,35 @@ const S = {
   xl: 34 * u,
 };
 
-const RADIUS_LG = 21 * u;
-const RADIUS_SM = 8 * u;
+const CARD_PINK = "#E86A8A";
+const BTN_SECONDARY = "#F496B0";
+const CREAM_SURFACE = "#F7ECE9";
+const RADIUS_CARD = 24 * u;
+const RADIUS_BTN = 16 * u;
+
+type Listener = (open: boolean) => void;
+let analyticsOpenValue = false;
+const analyticsListeners = new Set<Listener>();
+
+export function setAnalyticsOpen(open: boolean) {
+  if (analyticsOpenValue === open) return;
+  analyticsOpenValue = open;
+  analyticsListeners.forEach((fn) => fn(open));
+}
+
+export function useAnalyticsOpen(): boolean {
+  const [open, setOpen] = useState(analyticsOpenValue);
+
+  useEffect(() => {
+    setOpen(analyticsOpenValue);
+    analyticsListeners.add(setOpen);
+    return () => {
+      analyticsListeners.delete(setOpen);
+    };
+  }, []);
+
+  return open;
+}
 
 function MaskedIcon({
   Icon,
@@ -75,6 +102,7 @@ function Bubble({
       colors={["rgba(255,255,255,0.34)", "rgba(255,255,255,0.0)"]}
       start={{ x: 0.25, y: 0 }}
       end={{ x: 0.75, y: 1 }}
+      pointerEvents="none"
       style={{
         position: "absolute",
         width: size * u,
@@ -103,17 +131,17 @@ function Welcome({
       title: "Make an Order",
       Icon: AddOrderIcon,
       primary: true,
-      onPress: () => router.navigate("/orders"),
+      onPress: () => router.navigate("/(tabs)/orders"),
     },
     {
       title: "View Menu",
       Icon: MenuIcon,
-      onPress: () => router.navigate("/menu"),
+      onPress: () => router.navigate("/(tabs)/menu"),
     },
     {
       title: "Order History",
       Icon: HistoryIcon,
-      onPress: () => router.navigate("/history"),
+      onPress: () => router.navigate("/(tabs)/history"),
     },
     {
       title: "Pending Orders",
@@ -133,11 +161,11 @@ function Welcome({
   return (
     <View
       style={{
-        backgroundColor: "#E86A8A",
-        borderRadius: RADIUS_LG,
+        backgroundColor: CARD_PINK,
+        borderRadius: RADIUS_CARD,
         paddingHorizontal: S.lg,
         paddingTop: S.lg,
-        paddingBottom: S.lg,
+        paddingBottom: 24 * u,
         overflow: "hidden",
       }}
     >
@@ -146,17 +174,24 @@ function Welcome({
       <Bubble size={82} top={105} right={16} />
       <Bubble size={105} top={120} left={-32} />
 
-      <MaskedIcon Icon={Kitty} width={55 * u} height={47 * u} color="#FFFFFF" />
+      <MaskedIcon
+        Icon={Kitty}
+        width={68 * u}
+        height={58 * u}
+        color={CREAM_SURFACE}
+      />
 
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
         style={{
           fontFamily: F.title,
-          fontSize: 30 * u,
-          lineHeight: 38 * u,
-          color: "#FFFFFF",
-          marginTop: S.sm,
+          fontStyle: "italic",
+          fontSize: 37 * u,
+          lineHeight: 45 * u,
+          color: CREAM_SURFACE,
+          marginTop: 10 * u,
+          includeFontPadding: false,
         }}
       >
         Welcome back, {username}!
@@ -164,11 +199,11 @@ function Welcome({
       <Text
         style={{
           fontFamily: F.reg,
-          fontSize: 12.5 * u,
-          lineHeight: 18 * u,
-          color: "rgba(255,255,255,0.92)",
-          marginTop: S.xs,
-          marginBottom: S.lg,
+          fontSize: 15 * u,
+          lineHeight: 21 * u,
+          color: "rgba(247, 236, 233, 0.94)",
+          marginTop: 8 * u,
+          marginBottom: 20 * u,
         }}
       >
         {
@@ -176,37 +211,38 @@ function Welcome({
         }
       </Text>
 
-      <View style={{ gap: 10 * u }}>
+      <View style={{ gap: 11 * u }}>
         {buttons.map((b) => {
-          const iconColor = b.primary ? "#E86A8A" : "#FFFFFF";
+          const fg = b.primary ? CARD_PINK : "#FFFFFF";
           return (
             <TouchableOpacity
               key={b.title}
               activeOpacity={0.85}
               onPress={b.onPress}
               style={{
-                height: 42 * u,
-                borderRadius: RADIUS_SM,
-                backgroundColor: b.primary
-                  ? "#FDEDEA"
-                  : "rgba(255,255,255,0.26)",
+                height: 48 * u,
+                borderRadius: RADIUS_BTN,
+                backgroundColor: b.primary ? CREAM_SURFACE : BTN_SECONDARY,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: S.sm,
+                gap: 10 * u,
+                paddingHorizontal: 18 * u,
               }}
             >
               <TintedIcon
                 Icon={b.Icon}
-                width={17 * u}
-                height={17 * u}
-                color={iconColor}
+                width={18 * u}
+                height={18 * u}
+                color={fg}
               />
               <Text
                 style={{
-                  fontFamily: F.semi,
-                  fontSize: 13.5 * u,
-                  color: iconColor,
+                  fontFamily: F.bold,
+                  fontSize: 15.5 * u,
+                  lineHeight: 20 * u,
+                  color: fg,
+                  includeFontPadding: false,
                 }}
               >
                 {b.title}
@@ -224,8 +260,27 @@ export default function Home() {
   const isAdmin = role === "admin";
   const [showAnalytics, setShowAnalytics] = useState(false);
 
+  const openAnalytics = useCallback(() => {
+    setShowAnalytics(true);
+    setAnalyticsOpen(true);
+  }, []);
+
+  const closeAnalytics = useCallback(() => {
+    setShowAnalytics(false);
+    setAnalyticsOpen(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        setShowAnalytics(false);
+        setAnalyticsOpen(false);
+      };
+    }, []),
+  );
+
   if (showAnalytics) {
-    return <Analytics onBack={() => setShowAnalytics(false)} />;
+    return <Analytics onBack={closeAnalytics} />;
   }
 
   return (
@@ -238,11 +293,8 @@ export default function Home() {
       ]}
       right={null}
     >
-      <View style={{ marginTop: S.md, paddingBottom: S.xl }}>
-        <Welcome
-          isAdmin={isAdmin}
-          onOpenAnalytics={() => setShowAnalytics(true)}
-        />
+      <View style={{ marginTop: 18 * u, paddingBottom: S.xl }}>
+        <Welcome isAdmin={isAdmin} onOpenAnalytics={openAnalytics} />
       </View>
     </Page>
   );

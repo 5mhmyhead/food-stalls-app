@@ -1,9 +1,7 @@
 import Kitty from "@/assets/icons/kitty.svg";
-
 import { setPasswordRecoveryMode } from "@/auth";
 import { TintedIcon } from "@/components/AuthKit";
 import { showNotice } from "@/manageStore";
-
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -22,11 +20,11 @@ import {
 } from "react-native";
 
 const COLORS = {
-  background: "#FBE6E2",
-  pink: "#E9698A",
+  background: "#F7ECE9",
+  pink: "#E86A8A",
   navy: "#243759",
-  border: "#F3A3AF",
-  inputBg: "#E6DDDB",
+  border: "#F3A3B5",
+  inputBg: "#F3E6E3",
   white: "#FFFFFF",
 };
 
@@ -87,7 +85,7 @@ export default function verify({
 
   const onVerifyCode = async () => {
     if (verifying) return;
-    if (code.length !== 6) return setErrorMsg("please enter the 6-digit code.");
+    if (code.length !== 6) return setErrorMsg("Please enter the 6-digit code.");
 
     setErrorMsg("");
     setVerifying(true);
@@ -107,7 +105,7 @@ export default function verify({
       if (!res.ok) {
         setPasswordRecoveryMode(false);
         setVerifying(false);
-        setErrorMsg(body?.error || "invalid verification code.");
+        setErrorMsg(body?.error || "Invalid verification code.");
         return;
       }
 
@@ -121,7 +119,7 @@ export default function verify({
     } catch (err: any) {
       setPasswordRecoveryMode(false);
       setVerifying(false);
-      setErrorMsg(err?.message?.toLowerCase() || "invalid verification code.");
+      setErrorMsg(err?.message || "Invalid verification code.");
     }
   };
 
@@ -145,31 +143,42 @@ export default function verify({
       setResending(false);
 
       if (!res.ok) {
-        setErrorMsg(body?.error || "failed to resend code.");
+        setErrorMsg(body?.error || "Failed to resend code.");
         return;
       }
 
       setCode("");
       setSeconds(50);
-      showNotice("new verification code sent.", "auth");
+      showNotice("New verification code sent!", "auth");
     } catch (err: any) {
       setResending(false);
-      setErrorMsg(err?.message?.toLowerCase() || "failed to resend code.");
+      setErrorMsg(err?.message || "Failed to resend code.");
     }
   };
 
-  const bubble = (size: number, left: number, top: number, opacity = 0.42) => (
+  const bubble = (
+    size: number,
+    left: number,
+    top?: number,
+    bottom?: number,
+    opacity = 0.28,
+  ) => (
     <LinearGradient
-      colors={[`rgba(255,255,255,${opacity})`, "rgba(255,255,255,0)"]}
-      start={{ x: 0.15, y: 0.15 }}
-      end={{ x: 0.85, y: 0.85 }}
+      colors={[
+        `rgba(255,255,255,${opacity})`,
+        `rgba(255,255,255,${(opacity * 0.25).toFixed(3)})`,
+      ]}
+      start={{ x: 0.2, y: 0.1 }}
+      end={{ x: 0.8, y: 0.9 }}
+      pointerEvents="none"
       style={{
         position: "absolute",
         width: size,
         height: size,
         borderRadius: size / 2,
         left,
-        top,
+        ...(top !== undefined ? { top } : {}),
+        ...(bottom !== undefined ? { bottom } : {}),
       }}
     />
   );
@@ -188,15 +197,14 @@ export default function verify({
           bounces={false}
           contentContainerStyle={{
             flexGrow: 1,
-            minHeight: Math.max(SH, 844 * u),
             justifyContent: "space-between",
           }}
         >
           {/* header */}
           <View style={styles.header}>
-            {bubble(150 * u, SW * 0.38, 18 * u, 0.45)}
-            {bubble(96 * u, SW * 0.56, 94 * u, 0.44)}
-            {bubble(32 * u, SW * 0.62, 42 * u, 0.42)}
+            {bubble(152 * u, 102 * u, -8 * u, undefined, 0.28)}
+            {bubble(98 * u, 224 * u, 92 * u, undefined, 0.28)}
+            {bubble(34 * u, 272 * u, 52 * u, undefined, 0.26)}
 
             <TouchableOpacity
               style={[styles.backBtn, { left: backLeft }]}
@@ -218,9 +226,9 @@ export default function verify({
               />
             </View>
 
-            <Text style={styles.title}>verify code</Text>
+            <Text style={styles.title}>Verify Code</Text>
             <Text style={styles.subtitle}>
-              {"please enter the code that was sent\nto "}
+              {"Please enter the code that was sent\nto "}
               <Text style={styles.linkText}>{email}</Text>
             </Text>
 
@@ -256,7 +264,7 @@ export default function verify({
               {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
 
               <TouchableOpacity
-                style={[styles.btn, verifying && { opacity: 0.7 }]}
+                style={[styles.btn, verifying && { opacity: 0.75 }]}
                 onPress={onVerifyCode}
                 disabled={verifying}
                 activeOpacity={0.85}
@@ -264,7 +272,7 @@ export default function verify({
                 {verifying ? (
                   <ActivityIndicator color={COLORS.white} size="small" />
                 ) : (
-                  <Text style={styles.btnText}>verify code</Text>
+                  <Text style={styles.btnText}>Verify Code</Text>
                 )}
               </TouchableOpacity>
 
@@ -273,6 +281,7 @@ export default function verify({
               <TouchableOpacity
                 onPress={onResend}
                 disabled={seconds > 0 || resending}
+                activeOpacity={0.75}
               >
                 <Text
                   style={[
@@ -280,7 +289,7 @@ export default function verify({
                     (seconds > 0 || resending) && { opacity: 0.45 },
                   ]}
                 >
-                  {resending ? "sending..." : "resend code"}
+                  {resending ? "Sending..." : "Resend Code"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -288,8 +297,8 @@ export default function verify({
 
           {/* footer */}
           <View style={styles.bottom}>
-            {bubble(34 * u, SW * 0.47, 14 * u, 0.44)}
-            {bubble(110 * u, SW * 0.56, 12 * u, 0.42)}
+            {bubble(104 * u, 42 * u, undefined, 10 * u, 0.28)}
+            {bubble(216 * u, 196 * u, undefined, -96 * u, 0.28)}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -333,45 +342,49 @@ const createStyles = (u: number) =>
       width: "100%",
       alignSelf: "center",
       alignItems: "center",
-      paddingTop: 18 * u,
-      paddingBottom: 20 * u,
+      justifyContent: "center",
+      paddingTop: 22 * u,
+      paddingBottom: 28 * u,
     },
     logo: {
       width: 66 * u,
       height: 62 * u,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 4 * u,
+      marginBottom: 8 * u,
     },
     title: {
       fontFamily: "PlayfairDisplay_900Black_Italic",
       fontSize: 40 * u,
-      lineHeight: 42 * u,
+      lineHeight: 50 * u,
+      paddingVertical: 4 * u,
       color: COLORS.navy,
       textAlign: "center",
-      includeFontPadding: false,
+      includeFontPadding: true,
       marginBottom: 10 * u,
     },
     subtitle: {
       fontFamily: "Poppins_400Regular",
-      fontSize: 12.5 * u,
-      lineHeight: 18 * u,
+      fontSize: 13 * u,
+      lineHeight: 19 * u,
       color: COLORS.navy,
       textAlign: "center",
+      includeFontPadding: true,
       paddingHorizontal: 24 * u,
-      marginBottom: 18 * u,
+      marginBottom: 20 * u,
     },
     linkText: {
       fontFamily: "Poppins_600SemiBold",
-      fontSize: 12.5 * u,
+      fontSize: 13 * u,
       color: COLORS.pink,
       textDecorationLine: "underline",
+      includeFontPadding: true,
     },
     otpWrap: {
       width: 288 * u,
-      height: 42 * u,
+      height: 44 * u,
       position: "relative",
-      marginTop: 8 * u,
+      marginTop: 6 * u,
       marginBottom: 24 * u,
     },
     otpRow: {
@@ -383,7 +396,7 @@ const createStyles = (u: number) =>
     },
     otpBox: {
       width: 42 * u,
-      height: 42 * u,
+      height: 44 * u,
       borderWidth: 1.2 * u,
       borderColor: COLORS.border,
       borderRadius: 10 * u,
@@ -398,6 +411,7 @@ const createStyles = (u: number) =>
       fontFamily: "Poppins_600SemiBold",
       fontSize: 16 * u,
       color: COLORS.navy,
+      includeFontPadding: true,
     },
     hiddenOtp: {
       position: "absolute",
@@ -416,7 +430,7 @@ const createStyles = (u: number) =>
       backgroundColor: COLORS.pink,
       alignItems: "center",
       justifyContent: "center",
-      marginTop: 12 * u,
+      marginTop: 4 * u,
     },
     btnText: {
       fontFamily: "Poppins_600SemiBold",
@@ -428,19 +442,21 @@ const createStyles = (u: number) =>
       fontSize: 16 * u,
       color: COLORS.navy,
       textAlign: "center",
-      marginTop: 20 * u,
+      includeFontPadding: true,
+      marginTop: 22 * u,
     },
     resend: {
       fontFamily: "Poppins_600SemiBold",
-      fontSize: 11.5 * u,
+      fontSize: 12 * u,
       color: COLORS.pink,
       textAlign: "center",
       textDecorationLine: "underline",
+      includeFontPadding: true,
       marginTop: 8 * u,
     },
     bottom: {
       width: "100%",
-      height: 96 * u,
+      height: 136 * u,
       position: "relative",
       backgroundColor: COLORS.pink,
       borderTopLeftRadius: 24 * u,
@@ -449,9 +465,9 @@ const createStyles = (u: number) =>
     },
     error: {
       fontFamily: "Poppins_400Regular",
-      fontSize: 11 * u,
+      fontSize: 10.5 * u,
       color: COLORS.pink,
-      marginTop: 2 * u,
-      marginBottom: 4 * u,
+      marginBottom: 8 * u,
+      marginLeft: 4 * u,
     },
   });

@@ -15,6 +15,12 @@ import { changeQty, closeProduct, setQty, useOrderState } from "@/orderStore";
 import { useSettings } from "@/settingsStore";
 import { Text, TouchableOpacity, View } from "react-native";
 
+const bubbles = [
+  { size: 165, top: -40, left: 70 },
+  { size: 36, top: 20, left: 255 },
+  { size: 125, top: 68, left: 205 },
+];
+
 export default function ProductDetail() {
   const { selectedId, qty } = useOrderState();
   const { products } = useCatalog();
@@ -37,25 +43,43 @@ export default function ProductDetail() {
 
   return (
     <Page
-      headerHeight={100}
-      bubbles={[
-        { size: 130, top: -65, left: 100 },
-        { size: 55, top: 30, left: 215 },
-      ]}
+      headerHeight={144}
+      bubbles={bubbles}
       left={<IconBtn name="arrow-back" onPress={closeProduct} />}
       right={null}
     >
-      <Thumb
-        width="100%"
-        height={150}
-        color={product.color}
-        source={product.image ? { uri: product.image } : undefined}
-      />
+      <View
+        style={{
+          marginTop: 4 * u,
+          borderRadius: 18 * u,
+          overflow: "hidden",
+        }}
+      >
+        <Thumb
+          width="100%"
+          height={165}
+          color={product.color}
+          source={product.image ? { uri: product.image } : undefined}
+        />
+      </View>
 
-      <Card style={{ marginTop: 14 * u, padding: 16 * u }}>
-        <Heading size={30}>{product.name}</Heading>
+      <Card
+        style={{
+          marginTop: 14 * u,
+          padding: 18 * u,
+          borderRadius: 18 * u,
+          backgroundColor: "#EDE2DF",
+        }}
+      >
+        <Heading size={32}>{product.name}</Heading>
         <Text
-          style={{ fontFamily: F.reg, fontSize: 14 * u, color: COLORS.navy }}
+          style={{
+            fontFamily: F.reg,
+            fontSize: 12.5 * u,
+            color: "#6E7382",
+            marginTop: 2 * u,
+            includeFontPadding: false,
+          }}
         >
           {product.category}
         </Text>
@@ -65,15 +89,17 @@ export default function ProductDetail() {
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "center",
-            marginTop: 8 * u,
+            marginTop: 14 * u,
           }}
         >
           <View>
             <Text
               style={{
                 fontFamily: F.bold,
-                fontSize: 28 * u,
+                fontSize: 27 * u,
+                lineHeight: 32 * u,
                 color: COLORS.navy,
+                includeFontPadding: false,
               }}
             >
               {peso(product.price)}
@@ -81,10 +107,12 @@ export default function ProductDetail() {
             {product.old ? (
               <Text
                 style={{
-                  fontFamily: F.reg,
+                  fontFamily: F.semi,
                   fontSize: 11 * u,
-                  color: COLORS.pink,
+                  color: "#F396B0",
                   textDecorationLine: "line-through",
+                  marginTop: 2 * u,
+                  includeFontPadding: false,
                 }}
               >
                 {peso(product.old)}
@@ -93,7 +121,13 @@ export default function ProductDetail() {
           </View>
 
           <View
-            style={{ flexDirection: "row", alignItems: "center", gap: 6 * u }}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: "#F6ECEA",
+              borderRadius: 999,
+              padding: 3 * u,
+            }}
           >
             <TouchableOpacity
               onPress={() => changeQty(product.id, -1)}
@@ -103,8 +137,10 @@ export default function ProductDetail() {
               <Text
                 style={{
                   fontFamily: F.bold,
-                  fontSize: 22 * u,
+                  fontSize: 19 * u,
+                  lineHeight: 22 * u,
                   color: "#FFFFFF",
+                  includeFontPadding: false,
                 }}
               >
                 -
@@ -112,19 +148,19 @@ export default function ProductDetail() {
             </TouchableOpacity>
             <View
               style={{
-                width: 44 * u,
+                minWidth: 38 * u,
                 height: 34 * u,
-                borderRadius: 8 * u,
-                backgroundColor: COLORS.cream,
                 alignItems: "center",
                 justifyContent: "center",
+                paddingHorizontal: 6 * u,
               }}
             >
               <Text
                 style={{
-                  fontFamily: F.semi,
+                  fontFamily: F.bold,
                   fontSize: 14 * u,
                   color: COLORS.navy,
+                  includeFontPadding: false,
                 }}
               >
                 {n}
@@ -138,8 +174,10 @@ export default function ProductDetail() {
               <Text
                 style={{
                   fontFamily: F.bold,
-                  fontSize: 22 * u,
+                  fontSize: 19 * u,
+                  lineHeight: 22 * u,
                   color: "#FFFFFF",
+                  includeFontPadding: false,
                 }}
               >
                 +
@@ -149,51 +187,70 @@ export default function ProductDetail() {
         </View>
       </Card>
 
-      <Card style={{ marginTop: 12 * u, padding: 14 * u }}>
+      <Card
+        style={{
+          marginTop: 14 * u,
+          padding: 18 * u,
+          borderRadius: 18 * u,
+          backgroundColor: "#EDE2DF",
+          marginBottom: 90 * u,
+        }}
+      >
         <Text
-          style={{ fontFamily: F.bold, fontSize: 14 * u, color: COLORS.navy }}
+          style={{
+            fontFamily: F.bold,
+            fontSize: 14.5 * u,
+            color: COLORS.navy,
+            includeFontPadding: false,
+          }}
         >
           Description
         </Text>
         <Text
           style={{
             fontFamily: F.reg,
-            fontSize: 11 * u,
-            lineHeight: 16 * u,
-            color: COLORS.navy,
-            marginTop: 4 * u,
+            fontSize: 11.5 * u,
+            lineHeight: 17 * u,
+            color: "#6E7382",
+            marginTop: 6 * u,
+            includeFontPadding: false,
           }}
         >
           {product.description}
         </Text>
 
-        <View style={{ flexDirection: "row", gap: 10 * u, marginTop: 14 * u }}>
+        <View style={{ flexDirection: "row", gap: 10 * u, marginTop: 16 * u }}>
           {chips.map((c) => (
             <View
               key={c.label}
               style={{
                 flex: 1,
-                height: 48 * u,
-                borderRadius: 14 * u,
-                backgroundColor: COLORS.cream,
+                paddingVertical: 10 * u,
+                paddingHorizontal: 6 * u,
+                borderRadius: 16 * u,
+                backgroundColor: "#F6ECEA",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
               <Text
+                numberOfLines={1}
                 style={{
                   fontFamily: F.bold,
-                  fontSize: 14 * u,
-                  color: COLORS.pink,
+                  fontSize: 13.5 * u,
+                  color: "#E8708C",
+                  includeFontPadding: false,
                 }}
               >
                 {c.value}
               </Text>
               <Text
                 style={{
-                  fontFamily: F.reg,
-                  fontSize: 9 * u,
+                  fontFamily: F.bold,
+                  fontSize: 10 * u,
                   color: COLORS.navy,
+                  marginTop: 2 * u,
+                  includeFontPadding: false,
                 }}
               >
                 {c.label}
@@ -202,7 +259,7 @@ export default function ProductDetail() {
           ))}
         </View>
 
-        <View style={{ flexDirection: "row", marginTop: 14 * u }}>
+        <View style={{ flexDirection: "row", marginTop: 16 * u }}>
           <PillButton
             title="Add to Order"
             onPress={() => {
@@ -230,7 +287,7 @@ const circleBtn = {
   width: 34 * u,
   height: 34 * u,
   borderRadius: 17 * u,
-  backgroundColor: COLORS.pink,
+  backgroundColor: "#E86A8A",
   alignItems: "center" as const,
   justifyContent: "center" as const,
 };

@@ -31,19 +31,19 @@ const look: Record<
   Pending: {
     label: "Pending",
     color: "#F397A8",
-    tint: "#F6B0BB",
+    tint: "#F7B6C1",
     Icon: HourglassIcon,
   },
   Cancelled: {
     label: "Cancelled",
     color: "#E8708C",
-    tint: "#F291A3",
+    tint: "#F39BB0",
     Icon: CancelledIcon,
   },
   Complete: {
     label: "Completed",
     color: "#A99BD1",
-    tint: "#B7A8DA",
+    tint: "#C2B6E2",
     Icon: CompleteIcon,
   },
 };
@@ -86,7 +86,7 @@ function OrderThumbStack({
             borderRadius: 12 * u,
             overflow: "hidden",
             borderWidth: list.length > 1 ? 1.5 : 0,
-            borderColor: COLORS.card,
+            borderColor: "#EDE2DF",
           }}
         >
           <Thumb
@@ -149,7 +149,7 @@ export default function History() {
         </View>
       ) : null}
 
-      <View style={{ gap: 12 * u, paddingBottom: 28 * u }}>
+      <View style={{ gap: 14 * u, marginTop: 4 * u, paddingBottom: 90 * u }}>
         {orders.map((o) => {
           const s = look[o.status];
 
@@ -169,9 +169,10 @@ export default function History() {
             >
               <Card
                 style={{
-                  padding: 14 * u,
+                  backgroundColor: "#EDE2DF",
+                  padding: 15 * u,
                   borderRadius: 18 * u,
-                  borderWidth: 1,
+                  borderWidth: 1.2,
                   borderColor: s.color,
                 }}
               >
@@ -186,14 +187,14 @@ export default function History() {
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 10 * u,
+                      gap: 11 * u,
                     }}
                   >
                     <View
                       style={{
-                        width: 36 * u,
-                        height: 36 * u,
-                        borderRadius: 18 * u,
+                        width: 38 * u,
+                        height: 38 * u,
+                        borderRadius: 19 * u,
                         backgroundColor: s.tint,
                         alignItems: "center",
                         justifyContent: "center",
@@ -210,8 +211,9 @@ export default function History() {
                       <Text
                         style={{
                           fontFamily: F.bold,
-                          fontSize: 14.5 * u,
+                          fontSize: 15 * u,
                           color: COLORS.navy,
+                          includeFontPadding: false,
                         }}
                       >
                         Order #{formatOrderNumber(o.id)}
@@ -219,9 +221,10 @@ export default function History() {
                       <Text
                         style={{
                           fontFamily: F.reg,
-                          fontSize: 9.5 * u,
-                          color: "#5C6475",
-                          marginTop: 1 * u,
+                          fontSize: 10.5 * u,
+                          color: "#6E7382",
+                          marginTop: 2 * u,
+                          includeFontPadding: false,
                         }}
                       >
                         {o.date}
@@ -233,8 +236,9 @@ export default function History() {
                     <Text
                       style={{
                         fontFamily: F.bold,
-                        fontSize: 14 * u,
+                        fontSize: 14.5 * u,
                         color: s.color,
+                        includeFontPadding: false,
                       }}
                     >
                       {s.label}
@@ -242,9 +246,10 @@ export default function History() {
                     <Text
                       style={{
                         fontFamily: F.reg,
-                        fontSize: 9.5 * u,
-                        color: "#5C6475",
-                        marginTop: 1 * u,
+                        fontSize: 10 * u,
+                        color: "#6E7382",
+                        marginTop: 2 * u,
+                        includeFontPadding: false,
                       }}
                     >
                       Status
@@ -269,6 +274,7 @@ export default function History() {
                       fontFamily: F.bold,
                       fontSize: 22 * u,
                       color: COLORS.navy,
+                      includeFontPadding: false,
                     }}
                   >
                     {peso(o.price)}

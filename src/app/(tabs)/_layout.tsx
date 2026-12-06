@@ -28,6 +28,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { setAnalyticsOpen, useAnalyticsOpen } from "./home";
 
 const { width: SW, height: SH } = Dimensions.get("window");
 const native = Platform.OS !== "web";
@@ -235,12 +236,16 @@ export default function TabsLayout(): ReactElement {
   const prevIndexRef = useRef(0);
   const slideX = useRef(new Animated.Value(0)).current;
 
+  const analyticsOpen = useAnalyticsOpen();
   const payoutOpen = usePayoutOpen();
   const { open: orderDetailsOpen } = useOrderDetailsState();
   const { selectedId } = useOrderState();
   const { open: manageOpen } = useManageState();
   const { screen: catalogScreen } = useCatalog();
   const { screen: settingsScreen } = useSettings();
+
+  const hideTabBar =
+    analyticsOpen || pathname.toLowerCase().includes("analytics");
 
   const foundIndex = TAB_ORDER.findIndex((t) => pathname.includes(`/${t}`));
   const currentIndex = foundIndex >= 0 ? foundIndex : 0;
@@ -266,6 +271,11 @@ export default function TabsLayout(): ReactElement {
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (analyticsOpen) {
+        setAnalyticsOpen(false);
+        router.replace("/home");
+        return true;
+      }
       if (payoutOpen) {
         closePayout();
         return true;
@@ -298,6 +308,7 @@ export default function TabsLayout(): ReactElement {
     });
     return () => sub.remove();
   }, [
+    analyticsOpen,
     payoutOpen,
     orderDetailsOpen,
     selectedId,
@@ -326,7 +337,7 @@ export default function TabsLayout(): ReactElement {
             {children}
           </Animated.View>
         )}
-        tabBar={(props: any) => <TabBar {...props} />}
+        tabBar={(props: any) => (hideTabBar ? null : <TabBar {...props} />)}
       >
         <Tabs.Screen name="index" options={{ href: null }} />
         <Tabs.Screen name="home" options={{ title: "Home" }} />

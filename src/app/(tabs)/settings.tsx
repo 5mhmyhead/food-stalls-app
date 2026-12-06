@@ -47,7 +47,7 @@ const settings: {
   {
     key: "account",
     Icon: AccountIcon,
-    tint: "#F4A3B3",
+    tint: "#F4A5A8",
     title: "Account",
     sub: "Change Account Details, Account Type",
   },
@@ -61,7 +61,7 @@ const settings: {
   {
     key: "preferences",
     Icon: PreferencesIcon,
-    tint: "#B7A8DA",
+    tint: "#B8A9DC",
     title: "Preferences",
     sub: "Currency, Inventory Threshold",
   },
@@ -70,8 +70,8 @@ const settings: {
 export default function Settings() {
   const router = useRouter();
 
-  const onLogOut = () => {
-    session.signOut();
+  const onLogOut = async () => {
+    await session.signOut();
     router.replace("/");
   };
 
@@ -84,7 +84,7 @@ export default function Settings() {
         { size: 27, top: 8, left: 160 },
       ]}
     >
-      <View style={{ gap: 12 * u }}>
+      <View style={{ gap: 14 * u, marginTop: 4 * u }}>
         {settings.map((s) => (
           <TouchableOpacity
             key={s.key}
@@ -93,17 +93,20 @@ export default function Settings() {
           >
             <Card
               style={{
-                padding: 12 * u,
+                backgroundColor: "#EDE2DF",
+                borderRadius: 18 * u,
+                paddingHorizontal: 14 * u,
+                paddingVertical: 14 * u,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 12 * u,
+                gap: 14 * u,
               }}
             >
               <View
                 style={{
-                  width: 46 * u,
-                  height: 46 * u,
-                  borderRadius: 23 * u,
+                  width: 48 * u,
+                  height: 48 * u,
+                  borderRadius: 24 * u,
                   backgroundColor: s.tint,
                   alignItems: "center",
                   justifyContent: "center",
@@ -119,9 +122,10 @@ export default function Settings() {
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    fontFamily: F.semi,
-                    fontSize: 14.5 * u,
+                    fontFamily: F.bold,
+                    fontSize: 15.5 * u,
                     color: COLORS.navy,
+                    includeFontPadding: false,
                   }}
                 >
                   {s.title}
@@ -129,8 +133,10 @@ export default function Settings() {
                 <Text
                   style={{
                     fontFamily: F.reg,
-                    fontSize: 10 * u,
-                    color: COLORS.navy,
+                    fontSize: 10.5 * u,
+                    color: "#6E7382",
+                    marginTop: 2 * u,
+                    includeFontPadding: false,
                   }}
                 >
                   {s.sub}
@@ -141,7 +147,7 @@ export default function Settings() {
         ))}
       </View>
 
-      <View style={{ flexDirection: "row", marginTop: 85 * u }}>
+      <View style={{ flexDirection: "row", marginTop: 72 * u }}>
         <PillButton title="Log Out" onPress={onLogOut} />
       </View>
     </Page>

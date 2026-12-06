@@ -74,32 +74,32 @@ export default function Menu() {
         style={{
           flexDirection: "row",
           alignItems: "center",
-          height: 38 * u,
-          backgroundColor: "#EADBD9",
-          borderWidth: 1,
+          height: 40 * u,
+          backgroundColor: "#EFE5E3",
+          borderWidth: 1.2,
           borderColor: "#E8708C",
-          borderRadius: 11 * u,
-          paddingHorizontal: 11 * u,
+          borderRadius: 12 * u,
+          paddingHorizontal: 12 * u,
         }}
       >
         <Ionicons name="search-outline" size={18 * u} color="#E8708C" />
         <View
           style={{
             width: 1,
-            height: 20 * u,
+            height: 22 * u,
             backgroundColor: "#E8708C",
-            marginHorizontal: 9 * u,
+            marginHorizontal: 10 * u,
           }}
         />
         <TextInput
           placeholder="search for a meal..."
-          placeholderTextColor="#6E7382"
+          placeholderTextColor="#7A7F8E"
           value={query}
           onChangeText={setQuery}
           style={{
             flex: 1,
             fontFamily: F.reg,
-            fontSize: 12 * u,
+            fontSize: 12.5 * u,
             color: "#243759",
             paddingVertical: 0,
           }}
@@ -192,17 +192,17 @@ export default function Menu() {
             >
               <Card
                 style={{
-                  backgroundColor: "#EADCD9",
-                  padding: 11 * u,
+                  backgroundColor: "#EDE2DF",
+                  padding: 12 * u,
                   borderRadius: 18 * u,
-                  borderWidth: isSelected ? 1.2 : 0,
+                  borderWidth: isSelected ? 1.5 : 0,
                   borderColor: isSelected ? "#E8708C" : "transparent",
                 }}
               >
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
                   <Thumb
-                    width={142 * u}
-                    height={88}
+                    width={144 * u}
+                    height={90}
                     color={p.color}
                     source={p.image ? { uri: p.image } : undefined}
                   />
@@ -211,7 +211,8 @@ export default function Menu() {
                       flex: 1,
                       alignItems: "flex-end",
                       justifyContent: "space-between",
-                      height: 86 * u,
+                      height: 88 * u,
+                      paddingLeft: 10 * u,
                       paddingRight: 4 * u,
                       paddingVertical: 2 * u,
                     }}
@@ -220,9 +221,10 @@ export default function Menu() {
                       <Text
                         numberOfLines={1}
                         style={{
-                          fontFamily: F.semi,
-                          fontSize: 15 * u,
+                          fontFamily: F.bold,
+                          fontSize: 15.5 * u,
                           color: COLORS.navy,
+                          includeFontPadding: false,
                         }}
                       >
                         {p.name}
@@ -230,9 +232,10 @@ export default function Menu() {
                       <Text
                         style={{
                           fontFamily: F.reg,
-                          fontSize: 9.5 * u,
+                          fontSize: 10.5 * u,
                           color: "#7C8190",
                           marginTop: 2 * u,
+                          includeFontPadding: false,
                         }}
                       >
                         {p.category}
@@ -245,6 +248,7 @@ export default function Menu() {
                         fontSize: 21 * u,
                         color: COLORS.navy,
                         letterSpacing: -0.3,
+                        includeFontPadding: false,
                       }}
                     >
                       <Text

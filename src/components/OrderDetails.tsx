@@ -27,6 +27,7 @@ export default function OrderDetailsScreen() {
     | (typeof foundOrder & {
         cashier?: string;
         type?: string;
+        mode?: string;
         subtotal?: number;
         discount?: number;
         total?: number;
@@ -36,9 +37,10 @@ export default function OrderDetailsScreen() {
   if (!order) {
     return (
       <Page
-        headerHeight={160}
+        headerHeight={144}
         bubbles={bubbles}
         left={<IconBtn name="arrow-back" onPress={closeOrderDetails} />}
+        right={null}
       >
         <Text
           style={{
@@ -55,29 +57,41 @@ export default function OrderDetailsScreen() {
     );
   }
 
+  const orderType = order.type ?? order.mode ?? "Delivery";
+  const statusColor =
+    order.status === "Complete"
+      ? "#A99BD1"
+      : order.status === "Cancelled"
+        ? "#E8708C"
+        : "#F397A8";
+
   return (
     <Page
-      headerHeight={160}
+      headerHeight={144}
       bubbles={bubbles}
       left={<IconBtn name="arrow-back" onPress={closeOrderDetails} />}
+      right={null}
     >
       {/* Top Meta Card: Order ID, Order Date, Cashier */}
       <Card
         style={{
+          backgroundColor: "#EDE2DF",
           flexDirection: "row",
           justifyContent: "space-between",
           alignItems: "center",
-          paddingVertical: 18 * u,
+          paddingVertical: 16 * u,
           paddingHorizontal: 20 * u,
-          borderRadius: 16 * u,
+          borderRadius: 18 * u,
+          marginTop: 4 * u,
         }}
       >
         <View style={{ alignItems: "flex-start" }}>
           <Text
             style={{
-              fontFamily: F.semi,
-              fontSize: 13 * u,
+              fontFamily: F.bold,
+              fontSize: 13.5 * u,
               color: COLORS.navy,
+              includeFontPadding: false,
             }}
           >
             Order ID
@@ -86,8 +100,9 @@ export default function OrderDetailsScreen() {
             style={{
               fontFamily: F.reg,
               fontSize: 10.5 * u,
-              color: COLORS.navy,
+              color: "#6E7382",
               marginTop: 2 * u,
+              includeFontPadding: false,
             }}
           >
             #{order.id}
@@ -97,9 +112,10 @@ export default function OrderDetailsScreen() {
         <View style={{ alignItems: "center" }}>
           <Text
             style={{
-              fontFamily: F.semi,
-              fontSize: 13 * u,
+              fontFamily: F.bold,
+              fontSize: 13.5 * u,
               color: COLORS.navy,
+              includeFontPadding: false,
             }}
           >
             Order Date
@@ -108,8 +124,9 @@ export default function OrderDetailsScreen() {
             style={{
               fontFamily: F.reg,
               fontSize: 10.5 * u,
-              color: COLORS.navy,
+              color: "#6E7382",
               marginTop: 2 * u,
+              includeFontPadding: false,
             }}
           >
             {order.date}
@@ -119,9 +136,10 @@ export default function OrderDetailsScreen() {
         <View style={{ alignItems: "flex-end" }}>
           <Text
             style={{
-              fontFamily: F.semi,
-              fontSize: 13 * u,
+              fontFamily: F.bold,
+              fontSize: 13.5 * u,
               color: COLORS.navy,
+              includeFontPadding: false,
             }}
           >
             Cashier
@@ -130,8 +148,9 @@ export default function OrderDetailsScreen() {
             style={{
               fontFamily: F.reg,
               fontSize: 10.5 * u,
-              color: COLORS.navy,
+              color: "#6E7382",
               marginTop: 2 * u,
+              includeFontPadding: false,
             }}
           >
             {order.cashier ?? "Staff"}
@@ -150,27 +169,30 @@ export default function OrderDetailsScreen() {
         <Card
           style={{
             flex: 1,
+            backgroundColor: "#EDE2DF",
             alignItems: "center",
             justifyContent: "center",
-            paddingVertical: 15 * u,
-            borderRadius: 16 * u,
+            paddingVertical: 14 * u,
+            borderRadius: 18 * u,
           }}
         >
           <Text
             style={{
-              fontFamily: F.semi,
-              fontSize: 14 * u,
-              color: "#F3A3AC",
+              fontFamily: F.bold,
+              fontSize: 14.5 * u,
+              color: statusColor,
+              includeFontPadding: false,
             }}
           >
             {order.status}
           </Text>
           <Text
             style={{
-              fontFamily: F.semi,
+              fontFamily: F.bold,
               fontSize: 10.5 * u,
               color: COLORS.navy,
-              marginTop: 1 * u,
+              marginTop: 2 * u,
+              includeFontPadding: false,
             }}
           >
             Status
@@ -180,27 +202,30 @@ export default function OrderDetailsScreen() {
         <Card
           style={{
             flex: 1,
+            backgroundColor: "#EDE2DF",
             alignItems: "center",
             justifyContent: "center",
-            paddingVertical: 15 * u,
-            borderRadius: 16 * u,
+            paddingVertical: 14 * u,
+            borderRadius: 18 * u,
           }}
         >
           <Text
             style={{
-              fontFamily: F.semi,
-              fontSize: 14 * u,
-              color: COLORS.pink,
+              fontFamily: F.bold,
+              fontSize: 14.5 * u,
+              color: "#E8708C",
+              includeFontPadding: false,
             }}
           >
-            {order.type ?? "Delivery"}
+            {orderType}
           </Text>
           <Text
             style={{
-              fontFamily: F.semi,
+              fontFamily: F.bold,
               fontSize: 10.5 * u,
               color: COLORS.navy,
-              marginTop: 1 * u,
+              marginTop: 2 * u,
+              includeFontPadding: false,
             }}
           >
             Type
@@ -209,39 +234,41 @@ export default function OrderDetailsScreen() {
       </View>
 
       {/* Order Details Section */}
-      <View style={{ marginTop: 22 * u, marginBottom: 10 * u }}>
-        <Heading size={22}>Order Details</Heading>
+      <View style={{ marginTop: 20 * u, marginBottom: 10 * u }}>
+        <Heading size={24}>Order Details</Heading>
       </View>
 
-      <View style={{ gap: 10 * u }}>
+      <View style={{ gap: 11 * u }}>
         {order.items?.map((item: any) => (
           <Card
             key={item.id}
             style={{
+              backgroundColor: "#EDE2DF",
               flexDirection: "row",
               alignItems: "center",
               paddingVertical: 14 * u,
               paddingHorizontal: 16 * u,
-              borderRadius: 16 * u,
+              borderRadius: 18 * u,
               gap: 12 * u,
             }}
           >
             {/* Quantity Circle Badge */}
             <View
               style={{
-                width: 30 * u,
-                height: 30 * u,
-                borderRadius: 15 * u,
-                backgroundColor: "#F4A4AD",
+                width: 32 * u,
+                height: 32 * u,
+                borderRadius: 16 * u,
+                backgroundColor: "#F6C3CF",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
               <Text
                 style={{
-                  fontFamily: F.semi,
-                  fontSize: 10.5 * u,
-                  color: COLORS.navy,
+                  fontFamily: F.bold,
+                  fontSize: 11 * u,
+                  color: "#E86A8A",
+                  includeFontPadding: false,
                 }}
               >
                 {`${item.qty}x`}
@@ -251,10 +278,12 @@ export default function OrderDetailsScreen() {
             {/* Product Name & Category */}
             <View style={{ flex: 1 }}>
               <Text
+                numberOfLines={1}
                 style={{
-                  fontFamily: F.semi,
-                  fontSize: 14 * u,
+                  fontFamily: F.bold,
+                  fontSize: 14.5 * u,
                   color: COLORS.navy,
+                  includeFontPadding: false,
                 }}
               >
                 {item.name}
@@ -262,10 +291,10 @@ export default function OrderDetailsScreen() {
               <Text
                 style={{
                   fontFamily: F.reg,
-                  fontSize: 9.5 * u,
-                  color: COLORS.navy,
-                  opacity: 0.75,
-                  marginTop: 1 * u,
+                  fontSize: 10 * u,
+                  color: "#7C8190",
+                  marginTop: 2 * u,
+                  includeFontPadding: false,
                 }}
               >
                 {item.category}
@@ -277,8 +306,9 @@ export default function OrderDetailsScreen() {
               <Text
                 style={{
                   fontFamily: F.bold,
-                  fontSize: 18 * u,
+                  fontSize: 19 * u,
                   color: COLORS.navy,
+                  includeFontPadding: false,
                 }}
               >
                 {peso(item.price)}
@@ -288,8 +318,10 @@ export default function OrderDetailsScreen() {
                   style={{
                     fontFamily: F.semi,
                     fontSize: 10.5 * u,
-                    color: "#F3A3AC",
-                    marginTop: -2 * u,
+                    color: "#F396B0",
+                    textDecorationLine: "line-through",
+                    marginTop: 1 * u,
+                    includeFontPadding: false,
                   }}
                 >
                   {peso(item.originalPrice)}
@@ -301,16 +333,16 @@ export default function OrderDetailsScreen() {
       </View>
 
       {/* Summary Section */}
-      <View style={{ marginTop: 22 * u, marginBottom: 10 * u }}>
-        <Heading size={22}>Summary</Heading>
+      <View style={{ marginTop: 20 * u, marginBottom: 10 * u }}>
+        <Heading size={24}>Summary</Heading>
       </View>
 
       <Card
         style={{
-          paddingVertical: 18 * u,
-          paddingHorizontal: 20 * u,
-          borderRadius: 16 * u,
-          marginBottom: 28 * u,
+          backgroundColor: "#EDE2DF",
+          padding: 18 * u,
+          borderRadius: 18 * u,
+          marginBottom: 90 * u,
         }}
       >
         <View
@@ -323,8 +355,9 @@ export default function OrderDetailsScreen() {
           <Text
             style={{
               fontFamily: F.semi,
-              fontSize: 13 * u,
-              color: COLORS.navy,
+              fontSize: 13.5 * u,
+              color: "#6C7283",
+              includeFontPadding: false,
             }}
           >
             Price
@@ -332,8 +365,9 @@ export default function OrderDetailsScreen() {
           <Text
             style={{
               fontFamily: F.bold,
-              fontSize: 13.5 * u,
-              color: COLORS.navy,
+              fontSize: 14 * u,
+              color: "#6C7283",
+              includeFontPadding: false,
             }}
           >
             {peso(order.subtotal ?? order.price)}
@@ -345,14 +379,15 @@ export default function OrderDetailsScreen() {
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "center",
-            marginTop: 7 * u,
+            marginTop: 8 * u,
           }}
         >
           <Text
             style={{
               fontFamily: F.semi,
-              fontSize: 13 * u,
-              color: COLORS.pink,
+              fontSize: 13.5 * u,
+              color: "#F396B0",
+              includeFontPadding: false,
             }}
           >
             Discount applied
@@ -361,7 +396,8 @@ export default function OrderDetailsScreen() {
             style={{
               fontFamily: F.semi,
               fontSize: 13.5 * u,
-              color: "#F3A3AC",
+              color: "#F396B0",
+              includeFontPadding: false,
             }}
           >
             {peso(order.discount ?? 0)}
@@ -372,8 +408,8 @@ export default function OrderDetailsScreen() {
         <View
           style={{
             height: 1,
-            backgroundColor: "#DFD3D1",
-            marginVertical: 12 * u,
+            backgroundColor: "#D8CECC",
+            marginVertical: 14 * u,
           }}
         />
 
@@ -386,9 +422,10 @@ export default function OrderDetailsScreen() {
         >
           <Text
             style={{
-              fontFamily: F.reg,
-              fontSize: 20 * u,
+              fontFamily: F.semi,
+              fontSize: 22 * u,
               color: COLORS.navy,
+              includeFontPadding: false,
             }}
           >
             Total
@@ -396,8 +433,9 @@ export default function OrderDetailsScreen() {
           <Text
             style={{
               fontFamily: F.bold,
-              fontSize: 21 * u,
+              fontSize: 24 * u,
               color: COLORS.navy,
+              includeFontPadding: false,
             }}
           >
             {peso(order.total ?? order.price)}

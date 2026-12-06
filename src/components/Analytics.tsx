@@ -26,8 +26,9 @@ import { useManageState } from "@/manageStore";
 import { useSettings } from "@/settingsStore";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import { useCallback } from "react";
 import { ScrollView, Text, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 
 const T = {
   label: 10,
@@ -48,9 +49,6 @@ const S = {
 };
 
 const RADIUS_LG = 21 * u;
-const RADIUS_MD = 13 * u;
-const RADIUS_SM = 8 * u;
-const BADGE = 34 * u;
 const DAY = 86400000;
 
 const SLICES = ["#E86A8A", "#EE8BA4", "#F4A5A8", "#F2BFCB"];
@@ -80,6 +78,7 @@ function Bubble({
       colors={["rgba(255,255,255,0.34)", "rgba(255,255,255,0.0)"]}
       start={{ x: 0.25, y: 0 }}
       end={{ x: 0.75, y: 1 }}
+      pointerEvents="none"
       style={{
         position: "absolute",
         width: size * u,
@@ -106,12 +105,19 @@ function Pill({
     <View
       style={{
         backgroundColor: bg,
-        borderRadius: RADIUS_SM,
-        paddingHorizontal: S.sm,
-        paddingVertical: S.xxs,
+        borderRadius: 10 * u,
+        paddingHorizontal: 10 * u,
+        paddingVertical: 5 * u,
       }}
     >
-      <Text style={{ fontFamily: F.reg, fontSize: T.label * u, color }}>
+      <Text
+        style={{
+          fontFamily: F.semi,
+          fontSize: 11.5 * u,
+          lineHeight: 14 * u,
+          color,
+        }}
+      >
         {text}
       </Text>
     </View>
@@ -141,7 +147,7 @@ function ForecastCard({
     <Card
       style={{
         padding: S.lg,
-        paddingBottom: 0,
+        paddingBottom: 6 * u,
         borderRadius: RADIUS_LG,
         overflow: "hidden",
       }}
@@ -153,19 +159,25 @@ function ForecastCard({
           alignItems: "center",
         }}
       >
-        <Heading size={T.sub}>Stock Forecast</Heading>
-        <Pill
-          text={`${atRisk} at risk`}
-          bg={COLORS.border}
-          color={COLORS.navy}
-        />
+        <Text
+          style={{
+            fontFamily: F.title,
+            fontSize: 28 * u,
+            lineHeight: 34 * u,
+            color: COLORS.navy,
+            includeFontPadding: false,
+          }}
+        >
+          Stock Forecast
+        </Text>
+        <Pill text={`${atRisk} at risk`} bg="#D5D6DA" color="#3D4856" />
       </View>
 
       <ScrollView
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
-        style={{ maxHeight: 233 * u, marginTop: S.md }}
-        contentContainerStyle={{ gap: S.sm, paddingBottom: S.md }}
+        style={{ maxHeight: 268 * u, marginTop: 14 * u }}
+        contentContainerStyle={{ gap: 12 * u, paddingBottom: 12 * u }}
       >
         {items.length === 0 ? (
           <Text
@@ -188,10 +200,10 @@ function ForecastCard({
               style={{
                 backgroundColor: COLORS.bg,
                 borderWidth: 1,
-                borderColor: out ? COLORS.border : "#E98A9F",
-                borderRadius: RADIUS_MD,
-                paddingHorizontal: S.md,
-                paddingVertical: S.sm,
+                borderColor: out ? "#C5B4BC" : "#F3A8B8",
+                borderRadius: 18 * u,
+                paddingHorizontal: 14 * u,
+                paddingVertical: 12 * u,
               }}
             >
               <View
@@ -199,23 +211,30 @@ function ForecastCard({
                   flexDirection: "row",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  gap: S.sm,
+                  gap: 10 * u,
                 }}
               >
                 <View style={{ flex: 1 }}>
-                  <Heading size={T.sub}>{p.name}</Heading>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: F.title,
+                      fontSize: 24 * u,
+                      lineHeight: 29 * u,
+                      color: COLORS.navy,
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {p.name}
+                  </Text>
                 </View>
                 {out ? (
-                  <Pill
-                    text="Out of stock"
-                    bg={COLORS.border}
-                    color={COLORS.navy}
-                  />
+                  <Pill text="Out of stock" bg="#D8C9CE" color="#7B6A73" />
                 ) : (
                   <Pill
                     text={`~${p.daysLeft?.toFixed(1)} days left`}
                     bg="#F9C6D2"
-                    color={COLORS.pink}
+                    color="#E95A82"
                   />
                 )}
               </View>
@@ -224,23 +243,24 @@ function ForecastCard({
                 style={{
                   flexDirection: "row",
                   alignItems: "flex-end",
-                  marginTop: S.xs,
-                  gap: S.sm,
+                  marginTop: 10 * u,
+                  gap: 12 * u,
                 }}
               >
                 <Thumb
-                  width={89 * u}
-                  height={55}
+                  width={96 * u}
+                  height={62}
                   color={p.color}
                   source={p.image ? { uri: p.image } : undefined}
                 />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, gap: 3 * u }}>
                   <Text
                     style={{
                       fontFamily: F.reg,
-                      fontSize: T.label * u,
+                      fontSize: 12 * u,
+                      lineHeight: 16 * u,
                       color: COLORS.navy,
-                      opacity: 0.7,
+                      opacity: 0.72,
                     }}
                   >
                     {p.category}
@@ -248,8 +268,10 @@ function ForecastCard({
                   <Text
                     style={{
                       fontFamily: F.reg,
-                      fontSize: T.label * u,
+                      fontSize: 12 * u,
+                      lineHeight: 16 * u,
                       color: COLORS.navy,
+                      opacity: 0.85,
                     }}
                   >
                     {p.perDay.toFixed(1)}/day ({p.sold} sold in 7d)
@@ -257,9 +279,10 @@ function ForecastCard({
                 </View>
                 <Text
                   style={{
-                    fontFamily: F.reg,
-                    fontSize: T.label * u,
-                    color: out ? COLORS.navy : COLORS.pink,
+                    fontFamily: F.semi,
+                    fontSize: 12 * u,
+                    lineHeight: 16 * u,
+                    color: out ? "#7B6A73" : "#E95A82",
                   }}
                 >
                   {out ? "No Stock" : `Only ${p.stock} left`}
@@ -274,40 +297,43 @@ function ForecastCard({
 }
 
 function RevenueBar({ value }: { value: string }) {
+  const iconSize = 44 * u;
   return (
     <Card
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: S.md,
-        paddingHorizontal: S.lg,
-        paddingVertical: S.md,
-        borderRadius: RADIUS_LG,
+        gap: 14 * u,
+        paddingHorizontal: 16 * u,
+        paddingVertical: 14 * u,
+        borderRadius: 18 * u,
       }}
     >
       <View
         style={{
-          width: BADGE,
-          height: BADGE,
-          borderRadius: BADGE / 2,
-          backgroundColor: COLORS.pink,
+          width: iconSize,
+          height: iconSize,
+          borderRadius: iconSize / 2,
+          backgroundColor: "#EE6E8D",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
         <TintedIcon
           Icon={RevenueIcon}
-          width={S.md}
-          height={S.md}
+          width={18 * u}
+          height={18 * u}
           color={COLORS.navy}
         />
       </View>
-      <View>
+      <View style={{ gap: 2 * u }}>
         <Text
           style={{
             fontFamily: F.reg,
-            fontSize: T.body * u,
+            fontSize: 13 * u,
+            lineHeight: 17 * u,
             color: COLORS.navy,
+            opacity: 0.78,
           }}
         >
           All Time Revenue
@@ -315,7 +341,8 @@ function RevenueBar({ value }: { value: string }) {
         <Text
           style={{
             fontFamily: F.bold,
-            fontSize: T.sub * u,
+            fontSize: 21 * u,
+            lineHeight: 26 * u,
             color: COLORS.navy,
           }}
         >
@@ -337,23 +364,24 @@ function MiniStat({
   Icon: SvgIcon;
   tint: string;
 }) {
+  const iconSize = 44 * u;
   return (
     <Card
       style={{
         flex: 1,
         flexDirection: "row",
         alignItems: "center",
-        gap: S.sm,
-        paddingHorizontal: S.md,
-        paddingVertical: S.md,
-        borderRadius: RADIUS_LG,
+        gap: 12 * u,
+        paddingHorizontal: 14 * u,
+        paddingVertical: 14 * u,
+        borderRadius: 18 * u,
       }}
     >
       <View
         style={{
-          width: BADGE,
-          height: BADGE,
-          borderRadius: BADGE / 2,
+          width: iconSize,
+          height: iconSize,
+          borderRadius: iconSize / 2,
           backgroundColor: tint,
           alignItems: "center",
           justifyContent: "center",
@@ -361,18 +389,20 @@ function MiniStat({
       >
         <TintedIcon
           Icon={Icon}
-          width={S.md}
-          height={S.md}
+          width={18 * u}
+          height={18 * u}
           color={COLORS.navy}
         />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: 2 * u }}>
         <Text
           numberOfLines={1}
           style={{
             fontFamily: F.reg,
-            fontSize: T.label * u,
+            fontSize: 12.5 * u,
+            lineHeight: 17 * u,
             color: COLORS.navy,
+            opacity: 0.78,
           }}
         >
           {label}
@@ -380,7 +410,8 @@ function MiniStat({
         <Text
           style={{
             fontFamily: F.bold,
-            fontSize: T.sub * u,
+            fontSize: 21 * u,
+            lineHeight: 26 * u,
             color: COLORS.navy,
           }}
         >
@@ -409,23 +440,30 @@ function Highlight({
       style={{
         backgroundColor: color,
         borderRadius: RADIUS_LG,
-        paddingVertical: S.lg,
+        paddingVertical: 22 * u,
         paddingHorizontal: S.lg,
         overflow: "hidden",
         alignItems: "center",
       }}
     >
-      <Bubble size={108} top={-34} right={-14} />
-      <Bubble size={104} top={24} left={-18} />
-      <Bubble size={72} top={68} right={24} />
+      <Bubble size={126} top={-36} right={-16} />
+      <Bubble size={118} top={28} left={-24} />
+      <Bubble size={82} top={76} right={22} />
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: S.sm }}>
-        <TintedIcon Icon={Icon} width={S.md} height={S.md} color="#FFFFFF" />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 * u }}>
+        <TintedIcon
+          Icon={Icon}
+          width={16 * u}
+          height={16 * u}
+          color="#FFFFFF"
+        />
         <Text
           style={{
             fontFamily: F.title,
-            fontSize: T.sub * u,
-            color: "rgba(255,255,255,0.92)",
+            fontSize: 23 * u,
+            lineHeight: 28 * u,
+            color: "rgba(255,255,255,0.94)",
+            includeFontPadding: false,
           }}
         >
           {title}
@@ -436,11 +474,12 @@ function Highlight({
         adjustsFontSizeToFit
         style={{
           fontFamily: F.title,
-          fontSize: T.display * u,
-          lineHeight: 63 * u,
+          fontSize: 54 * u,
+          lineHeight: 64 * u,
           color: "rgba(255,255,255,0.68)",
           textAlign: "center",
-          marginVertical: S.xs,
+          marginVertical: 4 * u,
+          includeFontPadding: false,
         }}
       >
         {name}
@@ -448,7 +487,8 @@ function Highlight({
       <Text
         style={{
           fontFamily: F.reg,
-          fontSize: T.label * u,
+          fontSize: 12.5 * u,
+          lineHeight: 17 * u,
           color: "rgba(255,255,255,0.92)",
         }}
       >
@@ -471,27 +511,33 @@ function ComparisonRow({ m }: { m: Metric }) {
   const up = m.change > 0;
   const down = m.change < 0;
   const sign = up ? "+" : "";
-  const badgeBg = up ? "#F9C6D2" : COLORS.border;
-  const badgeColor = up ? COLORS.pink : COLORS.navy;
+  const formattedPct =
+    Math.abs(m.change % 1) < 0.05
+      ? `${sign}${Math.round(m.change)}%`
+      : `${sign}${m.change.toFixed(1)}%`;
+
+  const badgeBg = up ? "#F6C3D0" : down ? "#CFC3C8" : "#D5D6DA";
+  const badgeColor = up ? "#E95A82" : down ? "#5A4F57" : "#5A5D66";
   const Arrow = up ? TrendingUpIcon : down ? TrendingDownIcon : MinusIcon;
+  const iconSize = 44 * u;
 
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: S.md,
+        gap: 14 * u,
         backgroundColor: COLORS.bg,
-        borderRadius: RADIUS_MD,
-        paddingHorizontal: S.md,
-        paddingVertical: S.sm,
+        borderRadius: 18 * u,
+        paddingHorizontal: 14 * u,
+        paddingVertical: 12 * u,
       }}
     >
       <View
         style={{
-          width: BADGE,
-          height: BADGE,
-          borderRadius: BADGE / 2,
+          width: iconSize,
+          height: iconSize,
+          borderRadius: iconSize / 2,
           backgroundColor: m.tint,
           alignItems: "center",
           justifyContent: "center",
@@ -499,17 +545,19 @@ function ComparisonRow({ m }: { m: Metric }) {
       >
         <TintedIcon
           Icon={m.Icon}
-          width={S.md}
-          height={S.md}
+          width={18 * u}
+          height={18 * u}
           color={COLORS.navy}
         />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: 2 * u }}>
         <Text
           style={{
             fontFamily: F.reg,
-            fontSize: T.body * u,
+            fontSize: 13 * u,
+            lineHeight: 17 * u,
             color: COLORS.navy,
+            opacity: 0.78,
           }}
         >
           {m.label}
@@ -517,48 +565,50 @@ function ComparisonRow({ m }: { m: Metric }) {
         <Text
           style={{
             fontFamily: F.bold,
-            fontSize: T.sub * u,
+            fontSize: 21 * u,
+            lineHeight: 26 * u,
             color: COLORS.navy,
           }}
         >
           {m.value}
         </Text>
       </View>
-      <View style={{ alignItems: "flex-end", gap: S.xxs }}>
+      <View style={{ alignItems: "flex-end", gap: 4 * u }}>
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: S.xxs,
+            gap: 5 * u,
             backgroundColor: badgeBg,
-            borderRadius: RADIUS_SM,
-            paddingHorizontal: S.sm,
-            paddingVertical: S.xxs,
+            borderRadius: 10 * u,
+            paddingHorizontal: 10 * u,
+            paddingVertical: 5 * u,
           }}
         >
           <TintedIcon
             Icon={Arrow}
-            width={S.md}
-            height={S.md}
+            width={14 * u}
+            height={14 * u}
             color={badgeColor}
           />
           <Text
             style={{
               fontFamily: F.semi,
-              fontSize: T.label * u,
+              fontSize: 12.5 * u,
+              lineHeight: 16 * u,
               color: badgeColor,
             }}
           >
-            {sign}
-            {m.change.toFixed(1)}%
+            {formattedPct}
           </Text>
         </View>
         <Text
           style={{
             fontFamily: F.reg,
-            fontSize: T.label * u,
+            fontSize: 11 * u,
+            lineHeight: 14 * u,
             color: COLORS.navy,
-            opacity: 0.7,
+            opacity: 0.68,
           }}
         >
           Prior 7d: {m.prior}
@@ -568,6 +618,68 @@ function ComparisonRow({ m }: { m: Metric }) {
   );
 }
 
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+function createRoundedWedgePath(
+  cx: number,
+  cy: number,
+  rIn: number,
+  rOut: number,
+  startDeg: number,
+  endDeg: number,
+  cornerRadius: number,
+) {
+  const span = Math.max(0.5, endDeg - startDeg);
+  const band = Math.max(1, rOut - rIn);
+  const cr = Math.min(cornerRadius, band * 0.42, rIn * 0.22);
+
+  const outerAngleInset = Math.min(
+    span * 0.22,
+    (cr / Math.max(rOut, 1)) * (180 / Math.PI),
+  );
+  const innerAngleInset = Math.min(
+    span * 0.22,
+    (cr / Math.max(rIn, 1)) * (180 / Math.PI),
+  );
+
+  const a0 = startDeg;
+  const a1 = endDeg;
+
+  const pOutStartEdge = polarToCartesian(cx, cy, rOut - cr, a0);
+  const pOutStartArc = polarToCartesian(cx, cy, rOut, a0 + outerAngleInset);
+  const pOutEndArc = polarToCartesian(cx, cy, rOut, a1 - outerAngleInset);
+  const pOutEndEdge = polarToCartesian(cx, cy, rOut - cr, a1);
+
+  const pInEndEdge = polarToCartesian(cx, cy, rIn + cr, a1);
+  const pInEndArc = polarToCartesian(cx, cy, rIn, a1 - innerAngleInset);
+  const pInStartArc = polarToCartesian(cx, cy, rIn, a0 + innerAngleInset);
+  const pInStartEdge = polarToCartesian(cx, cy, rIn + cr, a0);
+
+  const midSweep = Math.max(0.2, a1 - a0 - outerAngleInset * 2);
+  const largeArcOuter = midSweep > 180 ? 1 : 0;
+
+  const midSweepInner = Math.max(0.2, a1 - a0 - innerAngleInset * 2);
+  const largeArcInner = midSweepInner > 180 ? 1 : 0;
+
+  return [
+    `M ${pOutStartEdge.x.toFixed(2)} ${pOutStartEdge.y.toFixed(2)}`,
+    `Q ${polarToCartesian(cx, cy, rOut, a0).x.toFixed(2)} ${polarToCartesian(cx, cy, rOut, a0).y.toFixed(2)} ${pOutStartArc.x.toFixed(2)} ${pOutStartArc.y.toFixed(2)}`,
+    `A ${rOut.toFixed(2)} ${rOut.toFixed(2)} 0 ${largeArcOuter} 1 ${pOutEndArc.x.toFixed(2)} ${pOutEndArc.y.toFixed(2)}`,
+    `Q ${polarToCartesian(cx, cy, rOut, a1).x.toFixed(2)} ${polarToCartesian(cx, cy, rOut, a1).y.toFixed(2)} ${pOutEndEdge.x.toFixed(2)} ${pOutEndEdge.y.toFixed(2)}`,
+    `L ${pInEndEdge.x.toFixed(2)} ${pInEndEdge.y.toFixed(2)}`,
+    `Q ${polarToCartesian(cx, cy, rIn, a1).x.toFixed(2)} ${polarToCartesian(cx, cy, rIn, a1).y.toFixed(2)} ${pInEndArc.x.toFixed(2)} ${pInEndArc.y.toFixed(2)}`,
+    `A ${rIn.toFixed(2)} ${rIn.toFixed(2)} 0 ${largeArcInner} 0 ${pInStartArc.x.toFixed(2)} ${pInStartArc.y.toFixed(2)}`,
+    `Q ${polarToCartesian(cx, cy, rIn, a0).x.toFixed(2)} ${polarToCartesian(cx, cy, rIn, a0).y.toFixed(2)} ${pInStartEdge.x.toFixed(2)} ${pInStartEdge.y.toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
 function Donut({
   slices,
   total,
@@ -575,24 +687,44 @@ function Donut({
   slices: { value: number; color: string }[];
   total: number;
 }) {
-  const size = 144 * u;
-  const stroke = S.lg;
-  const radius = (size - stroke) / 2;
-  const circ = 2 * Math.PI * radius;
+  const size = 196 * u;
+  const cx = size / 2;
+  const cy = size / 2;
+  const rOut = 92 * u;
+  const rIn = 52 * u;
   const sum = slices.reduce((s, x) => s + x.value, 0);
-  const gap = slices.length > 1 ? S.lg : 0;
+  const gapDeg = slices.length > 1 ? 2.6 : 0;
+  const cornerRadius = 4.5 * u;
 
-  const arcs: { dash: number; offset: number; color: string }[] = [];
-  let used = 0;
-  slices.forEach((s) => {
-    const len = sum > 0 ? (s.value / sum) * circ : 0;
-    arcs.push({
-      dash: Math.max(len - gap, 0),
-      offset: used + gap / 2,
-      color: s.color,
-    });
-    used += len;
-  });
+  let cursor = 0;
+  const wedges =
+    sum > 0
+      ? slices.map((s, i) => {
+          const span = (s.value / sum) * 360;
+          const startDeg = cursor + gapDeg / 2;
+          const endDeg = Math.max(startDeg + 0.6, cursor + span - gapDeg / 2);
+          cursor += span;
+          return {
+            key: i,
+            color: s.color,
+            d: createRoundedWedgePath(
+              cx,
+              cy,
+              rIn,
+              rOut,
+              startDeg,
+              endDeg,
+              cornerRadius,
+            ),
+          };
+        })
+      : [
+          {
+            key: 0,
+            color: COLORS.border,
+            d: createRoundedWedgePath(cx, cy, rIn, rOut, 0, 359.99, 0),
+          },
+        ];
 
   return (
     <View
@@ -604,36 +736,16 @@ function Donut({
       }}
     >
       <Svg width={size} height={size}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={COLORS.border}
-          strokeWidth={stroke}
-          fill="none"
-        />
-        {sum > 0
-          ? arcs.map((a, i) => (
-              <Circle
-                key={i}
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke={a.color}
-                strokeWidth={stroke}
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={`${a.dash} ${circ - a.dash}`}
-                strokeDashoffset={circ / 4 - a.offset}
-              />
-            ))
-          : null}
+        {wedges.map((w) => (
+          <Path key={w.key} d={w.d} fill={w.color} />
+        ))}
       </Svg>
       <View style={{ position: "absolute", alignItems: "center" }}>
         <Text
           style={{
             fontFamily: F.bold,
-            fontSize: T.sub * u,
+            fontSize: 22 * u,
+            lineHeight: 26 * u,
             color: COLORS.navy,
           }}
         >
@@ -642,7 +754,8 @@ function Donut({
         <Text
           style={{
             fontFamily: F.reg,
-            fontSize: T.label * u,
+            fontSize: 12.5 * u,
+            lineHeight: 16 * u,
             color: COLORS.navy,
           }}
         >
@@ -663,19 +776,28 @@ function LegendRow({
   percent: number;
 }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: S.sm }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14 * u,
+        paddingVertical: 3 * u,
+      }}
+    >
       <View
         style={{
-          width: S.md,
-          height: S.md,
-          borderRadius: S.md / 2,
+          width: 14 * u,
+          height: 14 * u,
+          borderRadius: (14 * u) / 2,
           backgroundColor: color,
         }}
       />
       <Text
+        numberOfLines={1}
         style={{
           fontFamily: F.reg,
-          fontSize: T.body * u,
+          fontSize: 13.5 * u,
+          lineHeight: 19 * u,
           color: COLORS.navy,
           flex: 1,
         }}
@@ -685,7 +807,8 @@ function LegendRow({
       <Text
         style={{
           fontFamily: F.bold,
-          fontSize: T.body * u,
+          fontSize: 13.5 * u,
+          lineHeight: 19 * u,
           color: COLORS.navy,
         }}
       >
@@ -705,6 +828,18 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
   const { role, threshold } = useSettings();
   const { orders } = useManageState();
   const { products } = useCatalog();
+
+  const handleBack = useCallback(() => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/");
+    }
+  }, [onBack, router]);
 
   if (role !== "admin") return null;
 
@@ -810,7 +945,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
     {
       label: "Revenue",
       Icon: RevenueIcon,
-      tint: COLORS.pink,
+      tint: "#EE6E8D",
       value: peso(cur.revenue),
       prior: peso(pri.revenue),
       change: change(cur.revenue, pri.revenue),
@@ -826,7 +961,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
     {
       label: "Orders",
       Icon: BagIcon,
-      tint: "#B3A6D6",
+      tint: "#9B8CC4",
       value: String(cur.count),
       prior: String(pri.count),
       change: change(cur.count, pri.count),
@@ -834,7 +969,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
     {
       label: "Avg. Order Value",
       Icon: ReceiptIcon,
-      tint: "#F2BFCB",
+      tint: "#F8C99B",
       value: peso(cur.avg),
       prior: peso(pri.avg),
       change: change(cur.avg, pri.avg),
@@ -855,6 +990,8 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
     ...(otherRevenue > 0 ? [{ name: "Others", value: otherRevenue }] : []),
   ];
 
+  const endRadius = 11 * u;
+
   return (
     <Page
       headerHeight={144}
@@ -863,20 +1000,28 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
         { size: 78, top: 28, left: 192 },
         { size: 28, top: 8, left: 292 },
       ]}
-      left={
-        <IconBtn name="arrow-back" onPress={onBack ?? (() => router.back())} />
-      }
+      left={<IconBtn name="arrow-back" onPress={handleBack} />}
     >
-      <View style={{ marginBottom: S.sm }}>
-        <Heading size={T.title}>Analytics</Heading>
+      <View style={{ marginBottom: 10 * u }}>
+        <Text
+          style={{
+            fontFamily: F.title,
+            fontSize: 34 * u,
+            lineHeight: 40 * u,
+            color: COLORS.navy,
+            includeFontPadding: false,
+          }}
+        >
+          Analytics
+        </Text>
       </View>
 
-      <View style={{ gap: S.md, paddingBottom: S.xl }}>
+      <View style={{ gap: 14 * u, paddingBottom: S.xxl }}>
         <ForecastCard items={forecast} atRisk={atRisk} />
 
         <RevenueBar value={peso(revenue)} />
 
-        <View style={{ flexDirection: "row", gap: S.md }}>
+        <View style={{ flexDirection: "row", gap: 12 * u }}>
           <MiniStat
             label="Total Customers"
             value={String(customers)}
@@ -887,7 +1032,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
             label="Products Sold"
             value={String(sold)}
             Icon={ProductsIcon}
-            tint="#B3A6D6"
+            tint="#9B8CC4"
           />
         </View>
 
@@ -896,7 +1041,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
           title="All Time Top Selling!"
           name={best ? best[0] : "No sales yet"}
           note={best ? salesText(best[1].qty) : "Complete an order to see this"}
-          color="#E86A8A"
+          color="#EE6E8D"
         />
 
         <Highlight
@@ -910,12 +1055,20 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
         />
 
         <Card style={{ padding: S.lg, borderRadius: RADIUS_LG }}>
-          <View style={{ alignItems: "center" }}>
-            <Heading size={T.sub} center>
-              Period Comparison
-            </Heading>
-          </View>
-          <View style={{ gap: S.sm, marginTop: S.md }}>
+          <Text
+            style={{
+              fontFamily: F.title,
+              fontSize: 28 * u,
+              lineHeight: 34 * u,
+              color: COLORS.navy,
+              textAlign: "center",
+              includeFontPadding: false,
+              marginBottom: 16 * u,
+            }}
+          >
+            Period Comparison
+          </Text>
+          <View style={{ gap: 12 * u }}>
             {metrics.map((m) => (
               <ComparisonRow key={m.label} m={m} />
             ))}
@@ -929,7 +1082,7 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
             alignItems: "center",
           }}
         >
-          <Heading size={T.sub} center>
+          <Heading size={28} center>
             Sales by Category
           </Heading>
           <View style={{ marginTop: S.lg }}>
@@ -966,20 +1119,33 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
                 key={name}
                 color={SLICES[i % SLICES.length]}
                 name={name}
-                percent={Math.round((n / categorySum) * 100)}
+                percent={
+                  categorySum > 0 ? Math.round((n / categorySum) * 100) : 0
+                }
               />
             ))}
           </View>
         </Card>
 
         <Card style={{ padding: S.lg, borderRadius: RADIUS_LG }}>
-          <Heading size={T.sub}>Item Revenue Chart</Heading>
+          <Text
+            style={{
+              fontFamily: F.title,
+              fontSize: 28 * u,
+              lineHeight: 34 * u,
+              color: COLORS.navy,
+              includeFontPadding: false,
+            }}
+          >
+            Item Revenue Chart
+          </Text>
           <Text
             style={{
               fontFamily: F.bold,
-              fontSize: T.sub * u,
+              fontSize: 22 * u,
+              lineHeight: 28 * u,
               color: COLORS.navy,
-              marginTop: S.xxs,
+              marginTop: 8 * u,
             }}
           >
             {peso(revenue)}
@@ -988,28 +1154,40 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
           <View
             style={{
               flexDirection: "row",
-              height: S.lg,
-              borderRadius: RADIUS_SM,
-              overflow: "hidden",
+              height: 28 * u,
               backgroundColor:
                 revenueParts.length === 0 ? COLORS.border : "transparent",
-              gap: S.xs,
-              marginTop: S.md,
+              borderRadius: revenueParts.length === 0 ? endRadius : 0,
+              gap: 6 * u,
+              marginTop: 18 * u,
             }}
           >
-            {revenueParts.map((part, i) => (
-              <View
-                key={part.name}
-                style={{
-                  flex: part.value,
-                  borderRadius: RADIUS_SM,
-                  backgroundColor: SLICES[i % SLICES.length],
-                }}
-              />
-            ))}
+            {revenueParts.map((part, i) => {
+              const isFirst = i === 0;
+              const isLast = i === revenueParts.length - 1;
+              return (
+                <View
+                  key={part.name}
+                  style={{
+                    flex: Math.max(part.value, 0.01),
+                    backgroundColor: SLICES[i % SLICES.length],
+                    borderTopLeftRadius: isFirst ? endRadius : 0,
+                    borderBottomLeftRadius: isFirst ? endRadius : 0,
+                    borderTopRightRadius: isLast ? endRadius : 0,
+                    borderBottomRightRadius: isLast ? endRadius : 0,
+                  }}
+                />
+              );
+            })}
           </View>
 
-          <View style={{ gap: S.sm, marginTop: S.md, paddingRight: S.xl }}>
+          <View
+            style={{
+              gap: 14 * u,
+              marginTop: 22 * u,
+              paddingHorizontal: 8 * u,
+            }}
+          >
             {revenueParts.length === 0 ? (
               <Text
                 style={{
@@ -1026,7 +1204,11 @@ export default function Analytics({ onBack }: { onBack?: () => void }) {
                 key={part.name}
                 color={SLICES[i % SLICES.length]}
                 name={part.name}
-                percent={Math.round((part.value / itemRevenue) * 100)}
+                percent={
+                  itemRevenue > 0
+                    ? Math.round((part.value / itemRevenue) * 100)
+                    : 0
+                }
               />
             ))}
           </View>

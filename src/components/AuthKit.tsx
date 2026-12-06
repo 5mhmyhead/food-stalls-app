@@ -11,7 +11,6 @@ import {
   Dimensions,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -70,14 +69,16 @@ export type BubbleSpec = {
     right?: number;
   };
   dir: BubbleDir;
+  opacity?: number;
 };
 
 export function bubble(
   size: number,
   pos: BubbleSpec["pos"],
   dir: BubbleDir = "down",
+  opacity = 0.42,
 ): BubbleSpec {
-  return { size, pos, dir };
+  return { size, pos, dir, opacity };
 }
 
 const GRADIENT_DIRS: Record<
@@ -91,22 +92,23 @@ const GRADIENT_DIRS: Record<
   downright: { start: { x: 0.15, y: 0.15 }, end: { x: 0.85, y: 0.85 } },
 };
 
-function AuthBubble({ size, pos, dir }: BubbleSpec) {
+function AuthBubble({ size, pos, dir, opacity = 0.42 }: BubbleSpec) {
   const { start, end } = GRADIENT_DIRS[dir];
   return (
     <LinearGradient
-      colors={["rgba(255,255,255,0.34)", "rgba(255,255,255,0.0)"]}
+      colors={[`rgba(255,255,255,${opacity})`, "rgba(255,255,255,0.0)"]}
       start={start}
       end={end}
+      pointerEvents="none"
       style={{
         position: "absolute",
         width: size * u,
         height: size * u,
         borderRadius: (size * u) / 2,
-        ...(pos.top !== undefined ? { top: pos.top * u } : {}),
-        ...(pos.bottom !== undefined ? { bottom: pos.bottom * u } : {}),
-        ...(pos.left !== undefined ? { left: pos.left * u } : {}),
-        ...(pos.right !== undefined ? { right: pos.right * u } : {}),
+        top: pos.top !== undefined ? pos.top * u : undefined,
+        bottom: pos.bottom !== undefined ? pos.bottom * u : undefined,
+        left: pos.left !== undefined ? pos.left * u : undefined,
+        right: pos.right !== undefined ? pos.right * u : undefined,
       }}
     />
   );
@@ -115,9 +117,11 @@ function AuthBubble({ size, pos, dir }: BubbleSpec) {
 export function TopDecor({
   height,
   bubbles,
+  children,
 }: {
   height: number;
   bubbles: BubbleSpec[];
+  children?: ReactNode;
 }) {
   return (
     <View
@@ -129,10 +133,11 @@ export function TopDecor({
         right: 0,
         width: "100%",
         height: height * u,
-        backgroundColor: "#E8708C",
-        borderBottomLeftRadius: 34 * u,
-        borderBottomRightRadius: 34 * u,
+        backgroundColor: "#E9698A",
+        borderBottomLeftRadius: 24 * u,
+        borderBottomRightRadius: 24 * u,
         overflow: "hidden",
+        zIndex: 2,
       }}
     >
       <View
@@ -141,11 +146,13 @@ export function TopDecor({
           maxWidth: FW,
           height: "100%",
           alignSelf: "center",
+          position: "relative",
         }}
       >
         {bubbles.map((b, i) => (
           <AuthBubble key={i} {...b} />
         ))}
+        {children}
       </View>
     </View>
   );
@@ -154,9 +161,11 @@ export function TopDecor({
 export function BottomDecor({
   height,
   bubbles,
+  children,
 }: {
   height: number;
   bubbles: BubbleSpec[];
+  children?: ReactNode;
 }) {
   return (
     <View
@@ -168,10 +177,11 @@ export function BottomDecor({
         right: 0,
         width: "100%",
         height: height * u,
-        backgroundColor: "#E8708C",
-        borderTopLeftRadius: 34 * u,
-        borderTopRightRadius: 34 * u,
+        backgroundColor: "#E9698A",
+        borderTopLeftRadius: 24 * u,
+        borderTopRightRadius: 24 * u,
         overflow: "hidden",
+        zIndex: 2,
       }}
     >
       <View
@@ -180,11 +190,13 @@ export function BottomDecor({
           maxWidth: FW,
           height: "100%",
           alignSelf: "center",
+          position: "relative",
         }}
       >
         {bubbles.map((b, i) => (
           <AuthBubble key={i} {...b} />
         ))}
+        {children}
       </View>
     </View>
   );
@@ -274,20 +286,22 @@ export function Field({
           importantForAutofill="no"
           autoCorrect={false}
           selectionColor="#E8708C"
-          style={{
-            flex: 1,
-            fontFamily: "Poppins_400Regular",
-            fontSize: 13 * u,
-            color: "#243759",
-            paddingVertical: 0,
-            ...(Platform.OS === "web"
-              ? ({
-                  outlineStyle: "none",
-                  WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
-                  WebkitTextFillColor: "#243759",
-                } as any)
-              : {}),
-          }}
+          style={
+            {
+              flex: 1,
+              fontFamily: "Poppins_400Regular",
+              fontSize: 13 * u,
+              color: "#243759",
+              paddingVertical: 0,
+              ...(Platform.OS === "web"
+                ? {
+                    outlineStyle: "none",
+                    WebkitBoxShadow: "0 0 0 1000px #E8DBD9 inset",
+                    WebkitTextFillColor: "#243759",
+                  }
+                : {}),
+            } as any
+          }
         />
         {secure && (
           <TouchableOpacity
@@ -390,37 +404,38 @@ export function AuthScreen({
   children,
 }: {
   contentTop: number;
-  top: ReactNode;
-  bottom: ReactNode;
+  top?: ReactNode;
+  bottom?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, width: "100%", backgroundColor: "#FDEDEA" }}
+      style={{
+        flex: 1,
+        width: "100%",
+        backgroundColor: "#FDEDEA",
+        overflow: "hidden",
+        position: "relative",
+      }}
     >
       {top}
-      {bottom}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          flexGrow: 1,
+      <View
+        style={{
+          flex: 1,
+          width: "100%",
+          maxWidth: FW,
+          alignSelf: "center",
           paddingTop: contentTop * u,
-          paddingBottom: 95 * u,
+          paddingHorizontal: 32 * u,
+          paddingBottom: 92 * u,
+          overflow: "hidden",
+          zIndex: 1,
         }}
       >
-        <View
-          style={{
-            width: "100%",
-            maxWidth: FW,
-            alignSelf: "center",
-            paddingHorizontal: 32 * u,
-          }}
-        >
-          {children}
-        </View>
-      </ScrollView>
+        {children}
+      </View>
+      {bottom}
     </KeyboardAvoidingView>
   );
 }
